@@ -61,7 +61,7 @@ async function score(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
   const code = normCode(b.code), game = String(b.game), sc = Math.floor(b.score), secs = Number(b.secs);
   if (!code || !(game in GAMES) || !(sc >= 0 && sc <= GAMES[game]) || !(secs >= 3)) return J({ error: "rejected" }, 400, req);
-  if (sc / secs > 3) return J({ error: "rejected" }, 400, req); // more than 3 coins a second is not a human
+  if (sc / secs > 6) return J({ error: "rejected" }, 400, req); // more than 6 coins a second is not a human
   const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
   await env.DB.prepare("INSERT INTO scores(player,game,day,best) VALUES(?,?,?,?) ON CONFLICT(player,game,day) DO UPDATE SET best=MAX(best,excluded.best)").bind(id, game, day(), sc).run();
   return J({ ok: true }, 200, req);
