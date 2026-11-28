@@ -1,6 +1,6 @@
 // Join the Bunker: your room. Saved on this device. Coins come only from the games.
 (() => {
-const PETS = window.BK_PETS || {}, { SLOTS, CATS, ITEMS, BY, star } = window.BK_ITEMS, GAMES = window.BK_GAMES;
+const PETS = window.BK_PETS || {}, { SLOTS, CATS, ITEMS, BY, star, crateFor, crateLeft, weekLeftDays } = window.BK_ITEMS, GAMES = window.BK_GAMES;
 const LEVELS = [["B1","Entry and decontamination",1,10000],["B2","Command and medical",10001,20000],["B3","The garden",20001,30000],["B4","Commons and pantry",30001,40000],["B5","Main dormitory",40001,70000],["B6","The armory",70001,85000],["B7","Engineering",85001,100000]];
 const JOB = {B1:"Your gas mask hangs by the door. Decontamination drills at dawn.",B2:"Your med kit is on the hook. Someone always needs a doctor.",B3:"Your watering can is by the bunk. The grow-lights never really switch off.",B4:"Your pot and ladle are on the hook. Dinner is at 18:00, sharp.",B5:"Your clock is on the shelf. Lights out at 22:00.",B6:"Your helmet is on the hook, boots by the door. Night watch starts at midnight.",B7:"Your wrench is on the hook. You can feel the generators through the floor."};
 const $ = id => document.getElementById(id), fmt = n => n.toLocaleString("en-US");
@@ -432,12 +432,21 @@ function thumb(i) {
   if (i.slot === "pethat") inner = crown(170, 180);
   return `<svg viewBox="${x} ${y} ${w} ${hh}" preserveAspectRatio="xMidYMid meet"><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="#4b4838"/>${inner}</svg>`;
 }
+const CSHIFT = (qs.get("test") === "1" && parseInt(qs.get("cd") || "0", 10)) || 0;
+const fmtLeft = n => { const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m ${n % 60}s`; };
+let crTimer = null;
+function crTick() { clearInterval(crTimer); const t = () => { const e = $("crT"); if (!e) { clearInterval(crTimer); return; } e.textContent = "New stock in " + fmtLeft(crateLeft()); }; t(); crTimer = setInterval(t, 1000); }
+function crateDot() { let seen = ""; try { seen = localStorage.getItem("bunkerCrateSeen") || ""; } catch (e) {} const b = document.querySelector('#dock button[data-d="cat"]'); if (b) b.classList.toggle("fresh", seen !== String(crateFor(CSHIFT).day)); }
 function renderCat() {
-  const list = ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet));
+  const CS = crateFor(CSHIFT), inCrate = i => CS.daily.includes(i.id) || i.id === CS.weekly;
+  const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)));
+  if (cat === "crate") { try { localStorage.setItem("bunkerCrateSeen", String(CS.day)); } catch (e) {} crateDot(); }
   $("tabs").innerHTML = CATS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}" type="button">${n}</button>`).join("");
   if (!pet && cat === "pet") { $("grid").innerHTML = `<div style="grid-column:1/-1">${PETASK}</div>`; sel = null; bar(); return; }
-  $("grid").innerHTML = list.map(i => { const own = st.own.includes(i.id), on = st.eq[i.slot] === i.id;
-    return `<button class="ci${sel === i.id ? " sel" : ""}${i.rare ? " rare" : ""}" data-i="${i.id}" type="button">${thumb(i)}<span class="cn">${i.n}</span><span class="cp">${on ? "In your room" : own ? "Owned" : `<i></i>${i.c}`}</span></button>`; }).join("");
+  const crh = cat === "crate" ? `<div class="crh" style="grid-column:1/-1"><b>SUPPLY CRATE</b><span id="crT"></span><small>New stock every day at midnight. The weekly rare stays until Monday (${weekLeftDays(CSHIFT)} day${weekLeftDays(CSHIFT) === 1 ? "" : "s"} left). Anything you buy is yours to keep.</small></div>` : "";
+  $("grid").innerHTML = crh + list.map(i => { const own = st.own.includes(i.id), on = st.eq[i.slot] === i.id;
+    return `<button class="ci${sel === i.id ? " sel" : ""}${i.rare ? " rare" : ""}" data-i="${i.id}" type="button">${thumb(i)}<span class="cn">${i.n}</span><span class="cp">${on ? "In your room" : own ? "Owned" : `<i></i>${i.c}`}</span>${cat === "crate" && i.id === CS.weekly ? `<span class="wk">WEEKLY RARE</span>` : ""}</button>`; }).join("");
+  if (cat === "crate") crTick();
   bar();
 }
 function bar() {
@@ -450,7 +459,7 @@ function bar() {
 }
 const dockSet = d => document.querySelectorAll("#dock button").forEach(b => b.classList.toggle("on", b.dataset.d === d));
 const closeSheets = () => { sheet.classList.remove("on"); $("play").classList.remove("on"); document.body.classList.remove("sheetopen"); if (preview || sel) { preview = null; sel = null; draw(); } dockSet("room"); };
-const openCat = () => { closeSheets(); sheet.classList.add("on"); document.body.classList.add("sheetopen"); renderCat(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("cat"); ev("catalogue-open"); };
+const openCat = () => { { let seen = ""; try { seen = localStorage.getItem("bunkerCrateSeen") || ""; } catch (e) {} if (seen !== String(crateFor(CSHIFT).day)) cat = "crate"; } closeSheets(); sheet.classList.add("on"); document.body.classList.add("sheetopen"); renderCat(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("cat"); ev("catalogue-open"); };
 const openPlay = () => { closeSheets(); $("play").classList.add("on"); document.body.classList.add("sheetopen"); games(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("play"); ev("play-open"); };
 $("cclose").onclick = closeSheets; $("pclose").onclick = closeSheets;
 const boardTab = document.querySelector('#dock [data-d="board"]'); if (boardTab && !CLOUD_ON) boardTab.hidden = true;
@@ -465,6 +474,7 @@ $("dock").onclick = e => {
   if (d === "pet") { closeSheets(); if (pet) { if (!coatOpen) { coatOpen = true; coatPicker(); } $("coats").scrollIntoView({ behavior: "smooth", block: "center" }); }
     else { const pa = document.querySelector("#app .petask"); if (pa) { pa.scrollIntoView({ behavior: "smooth", block: "center" }); pa.classList.remove("flash"); void pa.offsetWidth; pa.classList.add("flash"); } } dockSet(d); }
 };
+crateDot();
 $("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; renderCat(); $("grid").scrollTop = 0; } };
 $("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = st.eq[BY[sel].slot] === sel ? null : sel; draw(); renderCat(); };
 $("cbar").onclick = e => {

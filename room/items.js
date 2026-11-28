@@ -15,7 +15,7 @@ const SLOTS = {
   pettoy: { n: "Pet toy", box: [190, 336, 50, 40] },
   pethat: { n: "Pet hat", box: [130, 150, 80, 50] }
 };
-const CATS = [["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
+const CATS = [["crate", "Today"], ["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
 const I = [];
 const add = (id, n, c, slot, cat, d, draw, x = {}) => I.push(Object.assign({ id, n, c, slot, cat, d, draw }, x));
 
@@ -120,5 +120,59 @@ add("pet-cushion-plaid", "Plaid pet cushion", 35, "petbed", "pet", "The fancy on
 add("pet-ball", "Chew ball", 15, "pettoy", "pet", "Squeaks. A lot.", () => `<circle cx="214" cy="356" r="6" fill="#ff3b3b" stroke="#121210"/><path d="M209 353 q5 4 10 0" stroke="#fff" stroke-width="1.5" fill="none"/>`, { pet: true, toy: true });
 add("pet-crown", "Pet crown", 90, "pethat", "pet", "Royalty of B-floor.", () => "", { pet: true, crown: true, rare: true });
 
-window.BK_ITEMS = { SLOTS, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star };
+// ---- supply crate: limited items that rotate (ltd "d" = daily crate, "w" = weekly rare). Not in the normal shop; once owned they sit in their normal tab. ----
+add("top-ltd-radio", "Field radio", 40, "top", "stuff", "Picks up the same station every night.", top(`<rect x="-20" y="-10" width="40" height="22" rx="4" fill="#5b6b3a" stroke="#121210" stroke-width="1.5"/><rect x="-14" y="-4" width="18" height="10" rx="2" fill="#1b1a15"/><circle cx="12" cy="1" r="5" fill="#c9c29a" stroke="#121210"/><path d="M-12 -10 L-18 -34" stroke="#c9c29a" stroke-width="2"/><circle cx="-18" cy="-35" r="2" fill="#ff3b3b"/>`), { ltd: "d" });
+add("top-ltd-lantern", "Oil lantern", 35, "top", "stuff", "Doesn't need a generator.", top(`<rect x="-9" y="6" width="18" height="6" rx="2" fill="#5e5a48" stroke="#121210"/><rect x="-8" y="-12" width="16" height="18" rx="3" fill="#ffd27a" opacity=".85" stroke="#121210"/><path d="M-6 -12 q6 -10 12 0" fill="none" stroke="#121210" stroke-width="2"/><path d="M0 4 q-4 -6 0 -12 q4 6 0 12z" fill="#ff8a3a"/>`), { ltd: "d" });
+add("corner-ltd-barrel", "Rain barrel", 45, "corner", "floor", "From the surface. Mostly clean.", corner(`<rect x="-16" y="-44" width="32" height="44" rx="6" fill="#2f6f8a" stroke="#121210" stroke-width="1.5"/><path d="M-16 -32 h32 M-16 -14 h32" stroke="#1a4558" stroke-width="3"/><ellipse cx="0" cy="-44" rx="16" ry="4" fill="#7fc4dd" stroke="#121210"/><rect x="-3" y="-8" width="6" height="5" fill="#c9c29a"/>`), { ltd: "d" });
+add("blanket-ltd-camo", "Camo blanket", 30, "blanket", "bed", "You'll never find it. Neither will they.", () => `<rect x="26" y="178" width="192" height="20" rx="5" fill="#4a5a3a" stroke="#121210" stroke-width="1.5"/>${[[40,184,14],[70,190,10],[100,183,16],[134,189,12],[160,184,15],[192,190,11]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="5" fill="#2c3a22"/>`).join("")}<rect x="26" y="190" width="192" height="8" rx="4" fill="#2c3a22" opacity=".6"/>`, { ltd: "d" });
+add("lights-ltd-flare", "Flare lights", 40, "lights", "lights", "Emergency red, all week.", lights(["#ff3b3b", "#ff8a3a", "#ffd27a"]), { ltd: "d" });
+add("poster-ltd-notice", "Evacuation notice", 25, "wallA", "wall", "Everyone read it. Nobody left.", poster(`<rect width="38" height="40" fill="#f2c230"/><path d="M19 6 l14 26 h-28z" fill="#15130f"/><rect x="17.5" y="14" width="3" height="10" fill="#f2c230"/><rect x="17.5" y="26" width="3" height="3" fill="#f2c230"/>`, "NOTICE"), { ltd: "d" });
+add("wall-ltd-window", "Surface window", 220, "wallB", "wall", "A painted sunrise. Nobody checks.", o => `<g transform="translate(240 148)"><rect width="46" height="56" fill="#15130f" stroke="#121210" stroke-width="2"/><rect x="4" y="4" width="38" height="48" fill="#ff9a4a"/><rect x="4" y="4" width="38" height="24" fill="#ffd27a"/><circle cx="23" cy="30" r="10" fill="#fff1a8"/><path d="M4 36 q8 -6 14 0 t14 0 t10 -2 V52 H4z" fill="#3f6b3a"/><path d="M23 4 v48 M4 28 h38" stroke="#121210" stroke-width="2"/></g>`, { ltd: "w", rare: true });
+
+// ---- supply crate, batch 2 (daily pool grows; more get added over time so the cycle gets longer) ----
+const D = { ltd: "d" };
+add("blanket-ltd-sunset", "Sunset blanket", 30, "blanket", "bed", "The last colour anyone remembers.", blanket("#e8742a", "#a8321a", "stripe"), D);
+add("blanket-ltd-frost", "Frost blanket", 30, "blanket", "bed", "Cold to look at. Warm to sleep in.", blanket("#d4ecff", "#6aa0d8", "check"), D);
+add("blanket-ltd-quilt", "Patchwork quilt", 35, "blanket", "bed", "Every patch from a different floor.", blanket("#c98b4f", "#7a3a2a", "plaid"), D);
+add("pillow-ltd-moon", "Moon pillow", 25, "pillow", "bed", "Same moon. Different bunker.", pillow("#1a2744", `<path d="M54 170 a7 7 0 1 0 8 9 a6 6 0 1 1 -8 -9z" fill="#fff1a8"/>`), D);
+add("pillow-ltd-heart", "Heart pillow", 25, "pillow", "bed", "From someone on B3.", pillow("#e8588a", `<path d="M51 180 l-6 -6 a3.5 3.5 0 0 1 6 -4 a3.5 3.5 0 0 1 6 4z" fill="#fff"/>`), D);
+add("rug-ltd-sunrise", "Sunrise rug", 40, "rug", "floor", "Wake up. It is theoretically morning.", rug("#c5521f", "#f2c230", "#fff1a8", "stripe"), D);
+add("rug-ltd-tide", "Tide rug", 40, "rug", "floor", "The sea, from a safe distance.", rug("#1a4558", "#7fc4dd", "#e8f4ff", "ring"), D);
+add("rug-ltd-night", "Starfield rug", 45, "rug", "floor", "Black and silver.", rug("#15130f", "#c9d0d8", "", "star"), D);
+add("poster-ltd-moon", "Moon poster", 25, "wallA", "wall", "Still up there. Probably.", poster(`<rect width="38" height="40" fill="#0f1830"/><circle cx="19" cy="20" r="11" fill="#e8dcc0"/><circle cx="15" cy="17" r="2.5" fill="#c9c29a"/><circle cx="23" cy="24" r="3" fill="#c9c29a"/><circle cx="24" cy="14" r="1.5" fill="#c9c29a"/>`, "THE MOON"), D);
+add("poster-ltd-fish", "Fish poster", 25, "wallA", "wall", "A real fish. Remember those?", poster(`<rect width="38" height="40" fill="#3aa0ff"/><path d="M8 22 q10 -12 20 0 q-10 12 -20 0z" fill="#ff8a3a" stroke="#121210"/><path d="M28 22 l7 -6 v12z" fill="#ff8a3a" stroke="#121210"/><circle cx="14" cy="20" r="1.6" fill="#121210"/>`, "FISH"), D);
+add("poster-ltd-robot", "Robot poster", 30, "wallA", "wall", "Friendly. Mostly.", poster(`<rect width="38" height="40" fill="#e8dcc0"/><rect x="9" y="8" width="20" height="18" rx="3" fill="#9aa6b2" stroke="#121210"/><circle cx="15" cy="16" r="3" fill="#ffd27a" stroke="#121210"/><circle cx="23" cy="16" r="3" fill="#ffd27a" stroke="#121210"/><path d="M14 22 h10" stroke="#121210" stroke-width="2"/><rect x="12" y="28" width="14" height="8" fill="#9aa6b2" stroke="#121210"/><path d="M19 8 v-4" stroke="#121210" stroke-width="2"/>`, "BEEP"), D);
+add("locker-ltd-green", "Army-green locker", 30, "locker", "stuff", "Issued. Never returned.", locker("#3c4a2c"), D);
+add("locker-ltd-purple", "Purple footlocker", 35, "locker", "stuff", "Nobody asked for purple.", locker("#5a3a8a", `<rect x="76" y="270" width="84" height="2" fill="#b48cff" opacity=".5"/>`), D);
+add("top-ltd-fan", "Desk fan", 35, "top", "stuff", "Moves the air around. That's it.", top(`<rect x="-8" y="6" width="16" height="6" rx="2" fill="#5e5a48" stroke="#121210"/><rect x="-2" y="-6" width="4" height="12" fill="#5e5a48"/><circle cx="0" cy="-14" r="13" fill="none" stroke="#121210" stroke-width="2"/><path d="M0 -14 l-8 -4 l1 8z M0 -14 l8 -4 l-1 8z M0 -14 l0 9" fill="#9fd6ff" opacity=".8" stroke="#121210"/>`), D);
+add("top-ltd-compass", "Brass compass", 40, "top", "stuff", "Points at B8. Or north. Who knows.", top(`<circle cx="0" cy="-2" r="13" fill="#c98b4f" stroke="#121210" stroke-width="1.5"/><circle cx="0" cy="-2" r="10" fill="#f1ece0"/><path d="M0 -2 l-3 -3 l3 -7 l3 7z" fill="#c5221f"/><path d="M0 -2 l-3 3 l3 7 l3 -7z" fill="#2e2c24"/>`), D);
+add("top-ltd-candle", "Candle jar", 25, "top", "stuff", "Smells like a garden. Which is a lie.", top(`<rect x="-9" y="-6" width="18" height="18" rx="4" fill="#bfe0ff" opacity=".7" stroke="#121210"/><rect x="-6" y="0" width="12" height="10" rx="2" fill="#f1ece0"/><path d="M0 0 v-6" stroke="#121210" stroke-width="1.5"/><path d="M0 -6 q-3 -5 0 -10 q3 5 0 10z" fill="#ff8a3a"/>`), D);
+add("corner-ltd-coatrack", "Coat rack", 30, "corner", "floor", "Three coats. One is a hat.", corner(`<rect x="-1.5" y="-84" width="3" height="84" fill="#5e5a48"/><path d="M-14 0 h28" stroke="#5e5a48" stroke-width="4"/><path d="M0 -84 l-14 8 M0 -84 l14 8 M0 -70 l-12 6 M0 -70 l12 6" stroke="#5e5a48" stroke-width="3"/><path d="M-12 -74 q-6 22 0 40 h10 q4 -20 -2 -40z" fill="#c5221f" stroke="#121210"/><path d="M12 -74 q6 18 2 34 h-8 q-2 -16 2 -34z" fill="#2b3f6b" stroke="#121210"/>`), D);
+add("corner-ltd-telescope", "Telescope", 55, "corner", "floor", "Aimed at the ceiling. It's a start.", corner(`<path d="M0 -30 l-16 30 M0 -30 l16 30 M0 -30 v30" stroke="#5e5a48" stroke-width="3"/><g transform="rotate(-35 0 -34)"><rect x="-8" y="-62" width="46" height="14" rx="3" fill="#c9d0d8" stroke="#121210"/><rect x="30" y="-64" width="10" height="18" rx="2" fill="#5e5a48" stroke="#121210"/></g>`), D);
+add("corner-ltd-bag", "Punching bag", 50, "corner", "floor", "Stress relief, with a chain.", corner(`<path d="M0 -92 v18" stroke="#5e5a48" stroke-width="2"/><rect x="-13" y="-76" width="26" height="62" rx="9" fill="#a8322a" stroke="#121210" stroke-width="1.5"/><path d="M-13 -60 h26 M-13 -30 h26" stroke="#7a1c16" stroke-width="3"/><ellipse cx="0" cy="-2" rx="14" ry="3" fill="#2e2c24"/>`), D);
+add("lights-ltd-mint", "Mint lights", 35, "lights", "lights", "Cool and calm.", lights(["#7af0c0", "#c8ffe8"]), D);
+add("lights-ltd-ember", "Ember lights", 40, "lights", "lights", "Like a campfire that never needs wood.", lights(["#ff8a3a", "#ffc23a", "#ff5a4a"]), D);
+add("wall-ltd-fishtank", "Fish tank", 60, "wallB", "wall", "Two fish. They've named each other.", () => `<g transform="translate(236 168)"><rect width="52" height="34" rx="3" fill="#7fc4dd" stroke="#121210" stroke-width="2"/><rect y="24" width="52" height="10" fill="#c9b27a"/><path d="M10 14 q6 -6 12 0 q-6 6 -12 0z M32 18 q6 -6 12 0 q-6 6 -12 0z" fill="#ff8a3a" stroke="#121210"/><path d="M8 24 q2 -8 0 -12 M44 24 q-2 -6 0 -10" stroke="#3f6b3a" stroke-width="2" fill="none"/><rect y="-3" width="52" height="4" fill="#2e2c24"/></g>`, D);
+add("wall-ltd-darts", "Dartboard", 35, "wallB", "wall", "Missing three darts.", () => `<g transform="translate(262 176)"><circle r="18" fill="#15130f" stroke="#121210" stroke-width="1.5"/><circle r="14" fill="#e8dcc0"/><circle r="10" fill="#c5221f"/><circle r="6" fill="#e8dcc0"/><circle r="2.5" fill="#3fae49"/><path d="M6 -4 l12 -12 M-4 5 l-9 8" stroke="#2e2c24" stroke-width="2"/></g>`, D);
+add("wall-ltd-calendar", "Wall calendar", 25, "wallB", "wall", "Every day circled. Not sure why.", () => `<g transform="translate(240 150)"><rect width="42" height="50" fill="#f1ece0" stroke="#121210" stroke-width="1.5"/><rect width="42" height="12" fill="#c5221f"/>${[0,1,2,3,4].map(r=>[0,1,2,3,4,5].map(k=>`<rect x="${3+k*6.2}" y="${16+r*6.6}" width="4.6" height="4.6" fill="${(r*6+k)%7===3?"#c5221f":"#d9d2bf"}"/>`).join("")).join("")}</g>`, D);
+// weekly rares
+add("lights-ltd-aurora", "Aurora lights", 200, "lights", "lights", "Green, blue, violet. The sky, indoors.", lights(["#7af0c0", "#9fd6ff", "#b48cff"]), { ltd: "w", rare: true });
+add("locker-ltd-silver", "Silver footlocker", 220, "locker", "stuff", "Brushed steel. Cold to the touch.", locker("#c9d0d8", `<rect x="76" y="270" width="84" height="2" fill="#fff" opacity=".7"/>`), { ltd: "w", rare: true });
+add("blanket-ltd-royal", "Royal blanket", 240, "blanket", "bed", "Purple and gold, stitched with stars.", blanket("#5a2a8a", "#e0a82a", "star"), { ltd: "w", rare: true });
+
+// rotation: every day at midnight (Halifax) the daily crate changes; every Monday the weekly rare does. Same for everyone, no server.
+const halifaxDay = (t = Date.now()) => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Halifax", year: "numeric", month: "2-digit", day: "2-digit" }).format(t).split("-").map(Number); return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 864e5); };
+const seeded = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const shuffled = (arr, seed) => { const a = arr.slice(), r = seeded(seed + 1); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+const crateFor = (shift = 0) => {
+  const day = halifaxDay() + shift, D = I.filter(i => i.ltd === "d").map(i => i.id), W = I.filter(i => i.ltd === "w").map(i => i.id), per = 6;
+  const days = Math.max(1, Math.ceil(D.length / per)), cyc = Math.floor(day / days), order = shuffled(D, cyc), at = (day % days) * per;
+  const daily = Array.from({ length: Math.min(per, D.length) }, (_, k) => order[(at + k) % order.length]);
+  const week = Math.floor((day - 4) / 7), wk = W.length ? shuffled(W, Math.floor(week / W.length))[((week % W.length) + W.length) % W.length] : null;
+  return { day, daily, weekly: wk, cycleDays: days };
+};
+const crateLeft = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Halifax", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(Date.now()).filter(x => x.type !== "literal").map(x => [x.type, +x.value])); return 86400 - (p.hour * 3600 + p.minute * 60 + p.second); };
+const weekLeftDays = (shift = 0) => 7 - (((halifaxDay() + shift) - 4) % 7 + 7) % 7;
+
+window.BK_ITEMS = { SLOTS, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star, crateFor, crateLeft, weekLeftDays };
 })();
