@@ -262,6 +262,7 @@ app.innerHTML = `
 ${pet ? mate : PETASK}
 <div id="coats"></div>
 <p>${petLine} ${JOB[lvl]}</p>
+<div class="shr"><button class="mini go" id="shareBtn" type="button">Share my room</button><span id="shareMsg"></span></div>
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>SAVE YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
@@ -309,6 +310,43 @@ function showCode(first) {
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
 renderCloud();
+
+// ---------- share card: a story-sized picture of your room, drawn on this phone (nothing is uploaded) ----------
+const b64 = buf => { let s = "", u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function makeCard() {
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  try { await Promise.all([document.fonts.load("400 40px Anton"), document.fonts.load("600 30px Fredoka")]); } catch (e) {}
+  const anon = !!(CLOUD && CLOUD.hidden(handle)), pn = pet && pet[2] ? pet[2] : "", petAnon = !!(pn && CLOUD && (CLOUD.hidden(pn.toLowerCase().replace(/\s+/g, "")) ));
+  let svg = $("room").outerHTML;
+  if (anon) svg = svg.split("@" + handle).join("Survivor " + lvl);
+  if (petAnon) svg = svg.split(esc(pn)).join("").split(esc(pn.toUpperCase())).join("");
+  const [a, f] = await Promise.all([fetch("/scene/fonts/Anton-Regular.ttf").then(r => r.arrayBuffer()), fetch("/scene/fonts/Fredoka-latin.woff2").then(r => r.arrayBuffer())]);
+  const css = `<style>@font-face{font-family:Anton;src:url(data:font/ttf;base64,${b64(a)})}@font-face{font-family:Fredoka;src:url(data:font/woff2;base64,${b64(f)})}</style>`;
+  svg = svg.replace(/<svg([^>]*)>/, (m, at) => `<svg${at.replace(/\s(width|height)="[^"]*"/g, "")} xmlns="http://www.w3.org/2000/svg" width="828" height="1104">${css}`);
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const bg = g.createRadialGradient(W / 2, 560, 80, W / 2, 560, 1300); bg.addColorStop(0, "#3a2a14"); bg.addColorStop(1, "#120c08"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.textAlign = "center"; g.fillStyle = "#ffc23a"; g.font = "400 36px Anton, Impact, sans-serif"; if (g.letterSpacing !== undefined) g.letterSpacing = "10px"; g.fillText("ENTER THE BUNKER", W / 2, 128); if (g.letterSpacing !== undefined) g.letterSpacing = "0px";
+  const x = (W - 828) / 2, y = 198; g.save(); g.shadowColor = "#000a"; g.shadowBlur = 60; g.shadowOffsetY = 24; g.beginPath(); g.roundRect ? g.roundRect(x, y, 828, 1104, 42) : g.rect(x, y, 828, 1104); g.fillStyle = "#000"; g.fill(); g.restore();
+  g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, 828, 1104, 42) : g.rect(x, y, 828, 1104); g.clip(); g.drawImage(img, x, y, 828, 1104); g.restore();
+  g.fillStyle = "#f4ecd8"; g.font = "400 78px Anton, Impact, sans-serif"; g.fillText("I MADE IT TO " + lvl, W / 2, 1420);
+  const line = pet ? (pet[3] > 1 ? "My bunkmates made it down too." : (pn && !petAnon ? pn + " the " + pet[1].toLowerCase() + " made it down too." : "My " + pet[1].toLowerCase() + " made it down too.")) : "Bed " + fmt(bed) + ". Come and find yours.";
+  g.fillStyle = "#d8cfb6"; g.font = "600 40px Fredoka, Arial, sans-serif"; g.fillText(line, W / 2, 1494);
+  g.fillStyle = "#ffc23a"; g.beginPath(); g.roundRect ? g.roundRect(72, 1630, 936, 140, 70) : g.rect(72, 1630, 936, 140); g.fill();
+  g.fillStyle = "#1a1206"; g.font = "400 56px Anton, Impact, sans-serif"; if (g.letterSpacing !== undefined) g.letterSpacing = "3px"; g.fillText("CLAIM YOUR BED", W / 2, 1722); if (g.letterSpacing !== undefined) g.letterSpacing = "0px";
+  g.fillStyle = "#a89c7e"; g.font = "500 36px Fredoka, Arial, sans-serif"; g.fillText("follow @jointhebunker  ·  jointhebunker.com", W / 2, 1830);
+  return new Promise(ok => cv.toBlob(ok, "image/png"));
+}
+$("shareBtn").onclick = async () => {
+  const btn = $("shareBtn"), msg = $("shareMsg"); btn.disabled = true; msg.textContent = " Drawing...";
+  try {
+    const blob = await makeCard(); if (!blob) throw new Error("no image");
+    const file = new File([blob], "my-bunker-room.png", { type: "image/png" });
+    ev("share-card");
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: "I made it into the bunker. Claim your bed: jointhebunker.com" }); msg.textContent = ""; } catch (e) { msg.textContent = ""; } }
+    else { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = "my-bunker-room.png"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); msg.textContent = " Saved as a picture. Post it to your story."; }
+  } catch (e) { msg.textContent = " Couldn't make the picture. Try again."; }
+  btn.disabled = false;
+};
 
 // ---------- neighbours: the survivors on your floor (static shards, hidden names never included) ----------
 (async () => {
