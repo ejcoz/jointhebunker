@@ -113,6 +113,7 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid #4a3a22;fo
 .tag.held{background:linear-gradient(160deg,#b9b49e,#7c7865)}
 .follow{display:inline-block;margin-top:12px;background:var(--hz);color:#15100a;border-radius:999px;padding:11px 20px;font:600 16px Fredoka,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(242,194,48,.35)}
 .follow:hover{filter:brightness(1.08)}
+.notyou{display:block;margin:12px auto 0;font-size:13px}
 .held-sub{display:block;margin-top:10px;font-size:13px;opacity:.85}
 .tag.zero{background:linear-gradient(160deg,#3a0d0d,#1a0606);color:#ffd9d9}
 .tag.zero .num{color:var(--red)}
@@ -281,6 +282,7 @@ body.found .counter{order:6;margin-top:26px}
         <div class="lv" id="lv"></div>
         <p class="where" id="where"></p>
         <p class="note" id="note"></p>
+        <button type="button" class="ghost notyou" id="notYou" hidden>Not you? Find your own bed</button>
       </div>
 
       <div class="next" id="next">
@@ -907,8 +909,10 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
     "": "Want a different level? Comment it on the next Transmission."
   };
   let GO_ROOM = new URLSearchParams(location.search).get("go") === "room";
-  function show(raw) {
+  function show(raw, mine = true) {
+    // mine=false: looking at someone else (a "Just moved in" tap or a shared ?u= link). Never remember it as this device's own bed.
     const tag = $("tag"), key = clean(raw);
+    $("notYou").hidden = true;
     tag.classList.remove("show", "zero"); void tag.offsetWidth; $("stamp").hidden = true;
     if (!key) { $("hint").textContent = "Type your username first."; return }
     $("hint").textContent = "Same username, same bed. Every time.";
@@ -955,13 +959,28 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
     if (fno) $("note").insertAdjacentHTML("beforeend", ` <a href="/founders/#f${fno}" style="color:inherit;font-weight:600">See your name on the Founders Wall.</a>`);
     lastLine = `Bed ${fmt(bed)} · ${L.id} ${L.name.toLowerCase()}${fno ? ` · Founder #${fno}` : ""} ☢️`;
     tag.classList.add("show"); light(L.id); play({ lvl: L.id, bed, handle: key, fno, confirmed }); $("next").classList.add("show"); $("msg").textContent = "";
-    try { localStorage.setItem("bunkerHandle", key) } catch {}
     const roomUrl = `/room/#h=${encodeURIComponent(key)}&b=${bed}`;
+    if (!mine) {
+      $("who").textContent = "@" + key + "'s bed";
+      $("roomCta").href = roomUrl + "&v=1"; $("roomCta").innerHTML = "VISIT THEIR ROOM <span>→</span>";
+      $("roomCta").onclick = () => { window.gcEv && gcEv("room-cta-visit"); };
+      $("msg").textContent = "Looking for your own bed? Type your username above.";
+      try { $("handle").value = ""; } catch {}
+      return;
+    }
+    $("roomCta").innerHTML = "OPEN MY DOOR <span>→</span>";
+    try { localStorage.setItem("bunkerHandle", key) } catch {}
     $("roomCta").href = roomUrl; $("navRoom").href = roomUrl; 
     $("roomCta").onclick = () => { window.gcEv && gcEv("room-cta"); };
     try { localStorage.setItem("bunkerRoomUrl", roomUrl) } catch {}
+    $("notYou").hidden = false;
     if (GO_ROOM) { GO_ROOM = false; window.gcEv && gcEv("room-shortcut"); setTimeout(() => location.href = roomUrl, 900); }
   }
+  $("notYou").addEventListener("click", () => {
+    try { localStorage.removeItem("bunkerHandle"); localStorage.removeItem("bunkerRoomUrl"); } catch {}
+    $("navRoom").href = "/room/"; $("tag").classList.remove("show", "held", "zero"); $("next").classList.remove("show"); $("notYou").hidden = true;
+    $("handle").value = ""; $("handle").focus(); window.gcEv && gcEv("not-you");
+  });
   $("dymBtn").addEventListener("click", () => { const h = $("dymBtn").textContent.replace(/^@/, ""); $("handle").value = h; show(h) });
   $("form").addEventListener("submit", e => { e.preventDefault(); show($("handle").value) });
   $("copy").addEventListener("click", async () => {
@@ -993,7 +1012,7 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
     document.head.appendChild(sc);
   }
   const QP = new URLSearchParams(location.search);
-  if (QP.get("u")) { try { history.replaceState(null, "", "/") } catch {} $("handle").value = QP.get("u"); show(QP.get("u")); }
+  if (QP.get("u")) { try { history.replaceState(null, "", "/") } catch {} show(QP.get("u"), false); }
   else try { const saved = localStorage.getItem("bunkerHandle"); if (saved) { $("handle").value = saved; show(saved) } } catch {}
 }
 </script>
