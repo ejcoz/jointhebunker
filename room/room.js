@@ -385,9 +385,9 @@ $("shareBtn").onclick = async () => {
   } catch (e) {}
 })();
 // ---------- leaderboards ----------
-const openBoards = () => {
+const openBoards = (k0, g0) => {
   ev("board-open");
-  let kind = "coins", period = "week", game = GAMES[0].id;
+  let kind = k0 || "coins", period = "week", game = g0 || GAMES[0].id;
   const ov = document.createElement("div"); ov.className = "boardov"; document.body.append(ov); document.body.classList.add("gameopen");
   const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
   const draw2 = async () => {
@@ -491,6 +491,9 @@ const openCat = () => { { let seen = ""; try { seen = localStorage.getItem("bunk
 const openPlay = () => { closeSheets(); $("play").classList.add("on"); document.body.classList.add("sheetopen"); games(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("play"); ev("play-open"); };
 $("cclose").onclick = closeSheets; $("pclose").onclick = closeSheets;
 const boardTab = document.querySelector('#dock [data-d="board"]'); if (boardTab && !CLOUD_ON) boardTab.hidden = true;
+$("pboard").onclick = () => { ev("board-open-play"); closeSheets(); openBoards(); };
+$("cboard").onclick = () => { ev("board-open-shop"); closeSheets(); openBoards(); };
+try { if (sessionStorage.getItem("bunkerOpenBoards")) { sessionStorage.removeItem("bunkerOpenBoards"); if (CLOUD_ON) setTimeout(() => openBoards(), 300); } } catch (e) {}
 const petBtn = document.querySelector('#dock [data-d="pet"]');
 if (pet && !COATS[pet[0]]) petBtn.hidden = true; else if (!pet) petBtn.querySelector("span").textContent = "Get a pet";
 $("dock").onclick = e => {
@@ -544,8 +547,9 @@ function play(id) {
       else if (!si2.complete && coins > 0) extra += `<div class="sline">Daily shift ${si2.s.done.length}/${GAMES.length}. Finish it for +${shiftBonus(si2.nextStreak)} coins.</div>`;
       if (aff) { extra += `<div class="goal"><span>You have ${st.coins} coins. <b>${esc(aff.n)}</b> costs ${aff.c} and leaves the crate in ${leaves(aff)}.</span><button class="btn go" id="gs" type="button">Open shop</button></div>`; ev("goal-shown-afford"); }
       else if (near) { const gap = near.c - st.coins, runs = Math.max(1, Math.ceil(gap / Math.max(10, coins))); extra += `<div class="goal"><span><b>${gap} coins</b> from <b>${esc(near.n)}</b> (${near.c}). About ${runs} more run${runs === 1 ? "" : "s"}. It leaves the crate in ${leaves(near)}.</span></div>`; ev("goal-shown-near"); }
-      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div>${!si2.complete && nxt ? `<div class="row"><button class="btn" id="gz" type="button">Shift: ${esc(nxt.n)}</button></div>` : ""}${extra}`;
+      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div><div class="row">${!si2.complete && nxt ? `<button class="btn" id="gz" type="button">Shift: ${esc(nxt.n)}</button>` : ""}<button class="btn" id="gb" type="button">Leaderboard</button></div>${extra}`;
       $("gx").onclick = closeGame; $("gy").onclick = () => play(id);
+      $("gb").onclick = () => { ev("board-open-game"); openBoards("game", id); };
       if ($("gz")) $("gz").onclick = () => { ev("shift-next-tap"); play(nxt.id); };
       if ($("gs")) $("gs").onclick = () => { ev("goal-shop-tap"); closeGame(); cat = "crate"; openCat(); };
       try {
