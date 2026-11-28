@@ -47,6 +47,7 @@ async function save(req, env) {
     env.DB.prepare("INSERT INTO players(id,handle,bed,state,earned,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET handle=excluded.handle,bed=excluded.bed,state=excluded.state,earned=excluded.earned,updated=excluded.updated").bind(id, handle, bed, kept, earned, row ? row.created : now, now),
     env.DB.prepare("INSERT INTO daily(player,day,gained,writes) VALUES(?,?,?,1) ON CONFLICT(player,day) DO UPDATE SET gained=gained+?, writes=writes+1").bind(id, d, allowed, allowed),
   ]);
+  if (row) await env.DB.prepare("UPDATE pub SET bed=?,eq=?,coat=?,updated=? WHERE player=?").bind(bed, JSON.stringify(st.eq), st.coat == null ? null : String(st.coat), now, id).run();
   return J({ ok: true, code: created ? code : undefined, earned }, 200, req);
 }
 
@@ -84,6 +85,43 @@ async function board(req, env, url) {
   return new Response(JSON.stringify({ kind, period, rows }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } });
 }
 
+// ---- room visits: opt-in, view only. The public copy holds only the worn items and the pet coat (no coins, no code).
+async function pub(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const code = normCode(b.code); if (!code) return J({ error: "bad code" }, 400, req);
+  const id = await sha(code), row = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(id).first();
+  if (!row) return J({ error: "unknown code" }, 404, req);
+  if (!b.on) { await env.DB.prepare("DELETE FROM pub WHERE player=?").bind(id).run(); return J({ ok: true, on: false }, 200, req); }
+  const held = await env.DB.prepare("SELECT player FROM pub WHERE handle=?").bind(row.handle).first();
+  if (held && held.player !== id) return J({ error: "taken" }, 409, req);
+  const st = JSON.parse(row.state);
+  await env.DB.prepare("INSERT INTO pub(handle,player,bed,eq,coat,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(handle) DO UPDATE SET bed=excluded.bed,eq=excluded.eq,coat=excluded.coat,updated=excluded.updated").bind(row.handle, id, row.bed, JSON.stringify(st.eq || {}), st.coat == null ? null : String(st.coat), Date.now()).run();
+  return J({ ok: true, on: true }, 200, req);
+}
+async function visit(req, env, url) {
+  const h = cleanHandle(url.searchParams.get("handle"));
+  const r = h && await env.DB.prepare("SELECT handle,bed,eq,coat FROM pub WHERE handle=?").bind(h).first();
+  if (!r) return J({ error: "closed" }, 404, req);
+  const likes = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n;
+  return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes }, 200, req);
+}
+async function pubs(req, env, url) {
+  const hs = [...new Set(String(url.searchParams.get("handles") || "").split(",").map(cleanHandle).filter(Boolean))].slice(0, 12);
+  if (!hs.length) return J({ open: [] }, 200, req);
+  const rows = (await env.DB.prepare("SELECT handle FROM pub WHERE handle IN (" + hs.map(() => "?").join(",") + ")").bind(...hs).all()).results || [];
+  return J({ open: rows.map(r => r.handle) }, 200, req);
+}
+async function like(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const h = cleanHandle(b.handle), voter = String(b.voter || "");
+  if (!h || !/^[A-Za-z0-9]{8,40}$/.test(voter)) return J({ error: "bad" }, 400, req);
+  if (!(await env.DB.prepare("SELECT 1 x FROM pub WHERE handle=?").bind(h).first())) return J({ error: "closed" }, 404, req);
+  const d = day(), today = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE voter=? AND day=?").bind(voter, d).first()).n;
+  if (today >= 30) return J({ error: "slow down" }, 429, req);
+  await env.DB.prepare("INSERT OR IGNORE INTO likes(handle,voter,day) VALUES(?,?,?)").bind(h, voter, d).run();
+  return J({ ok: true, likes: (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n }, 200, req);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -93,6 +131,10 @@ export default {
       if (url.pathname === "/load" && req.method === "GET") return await load(req, env, url);
       if (url.pathname === "/score" && req.method === "POST") return await score(req, env);
       if (url.pathname === "/board" && req.method === "GET") return await board(req, env, url);
+      if (url.pathname === "/pub" && req.method === "POST") return await pub(req, env);
+      if (url.pathname === "/visit" && req.method === "GET") return await visit(req, env, url);
+      if (url.pathname === "/pubs" && req.method === "GET") return await pubs(req, env, url);
+      if (url.pathname === "/like" && req.method === "POST") return await like(req, env);
       return J({ ok: true, service: "bunker-api" }, 200, req);
     } catch (e) { return J({ error: "server" }, 500, req); }
   },

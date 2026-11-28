@@ -11,6 +11,10 @@ window.BK_CLOUD = {
   hidden,
   save: (code, handle, bed, state) => post("/save", { code, handle, bed, state }),
   load: code => j("/load?code=" + encodeURIComponent(code)),
+  pub: (code, on) => post("/pub", { code, on }),
+  visit: handle => j("/visit?handle=" + encodeURIComponent(handle)),
+  pubs: handles => j("/pubs?handles=" + encodeURIComponent(handles.join(","))),
+  like: (handle, voter) => post("/like", { handle, voter }),
   score: (code, game, score, secs) => post("/score", { code, game, score, secs }),
   board: (kind, period, game) => j("/board?kind=" + kind + "&period=" + period + (game ? "&game=" + game : "")),
 };

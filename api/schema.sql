@@ -25,3 +25,20 @@ CREATE TABLE IF NOT EXISTS daily (
   writes INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (player, day)
 );
+-- room visits (opt-in, view only)
+CREATE TABLE IF NOT EXISTS pub (
+  handle TEXT PRIMARY KEY,
+  player TEXT NOT NULL,
+  bed INTEGER NOT NULL,
+  eq TEXT NOT NULL,             -- JSON: worn items only
+  coat TEXT,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pub_player ON pub(player);
+CREATE TABLE IF NOT EXISTS likes (
+  handle TEXT NOT NULL,
+  voter TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (handle, voter)
+);
+CREATE INDEX IF NOT EXISTS likes_voter_day ON likes(voter, day);

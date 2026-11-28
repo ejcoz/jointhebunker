@@ -22,6 +22,7 @@ window.addEventListener("pagehide", flushTime);
 const qs = new URLSearchParams(location.hash.slice(1) || location.search);
 const handle = (qs.get("h") || "").toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "");
 const bed = parseInt(qs.get("b"), 10);
+const VISIT = qs.get("v") === "1";
 const L = LEVELS.find(l => bed >= l[2] && bed <= l[3]);
 window.addEventListener("hashchange", () => location.reload());
 const app = $("app");
@@ -215,7 +216,7 @@ function draw() {
     if (toy) a(toy.draw(o));
     if (hat && HEAD[k]) a(crown(...HEAD[k]));
   }
-  try { localStorage.setItem("bunkerPetSvg:" + handle, pet ? JSON.stringify({ k: pet[0], svg: W.slice(petAt).join("") }) : ""); } catch (e) {} // the 3D bunker shows the same pet
+  if (!VISIT) try { localStorage.setItem("bunkerPetSvg:" + handle, pet ? JSON.stringify({ k: pet[0], svg: W.slice(petAt).join("") }) : ""); } catch (e) {} // the 3D bunker shows the same pet
   a(`<path d="M0 60 L14 66 V312 L0 318Z" fill="#5e5a48" stroke="#121210" stroke-width="1.5"/>`);
   $("room").innerHTML = W.join("");
   $("coinN").textContent = fmt(st.coins);
@@ -228,6 +229,31 @@ const petLine = pet ? (() => { const [k, lab, name, n] = pet;
 const PETASK = `<div class="petask"><div class="pa-ic">🐾</div><div class="pa-t"><b>NO BUNKMATE YET?</b><span>Comment on the latest Transmission with the animal and its name. It moves in at the next manifest update.</span></div><a class="pa-go" href="https://www.instagram.com/jointhebunker/" target="_blank" rel="noopener" data-ask="1">Comment on Instagram</a></div>`;
 const COATS = { cat: ["Ginger", "Black", "Grey", "White", "Brown"], dog: ["Tan", "Black", "Golden", "White", "Brown & white"], rabbit: ["White", "Fawn", "Grey", "Brown"], rodent: ["Golden", "Ginger", "White", "Grey"], bird: ["Green", "Blue", "Red", "Yellow"] };
 const mate = pet ? `<div class="mate"><div style="flex:1"><small>BUNKMATE</small><b>${esc((pet[2] ? pet[2] + " · " : "") + (pet[3] > 1 ? pet[3] + " " + (/fish|sheep/i.test(pet[1]) ? pet[1] : pet[1] + "s") : pet[1])).toUpperCase()}</b></div>${COATS[pet[0]] ? `<button class="mini" id="styleBtn" type="button">Style ${esc(pet[2] ? pet[2].split(" & ")[0] : "them")}</button>` : ""}</div>` : "";
+if (VISIT) {
+  document.body.classList.add("visiting");
+  const back = (() => { try { return localStorage.getItem("bunkerRoomUrl") || "/"; } catch (e) { return "/"; } })();
+  app.innerHTML = `<div class="top"><a class="back" href="${esc(back)}">← Your room</a></div>
+<div class="roomwrap"><svg id="room" viewBox="0 0 300 400" role="img" aria-label="A survivor's room"></svg></div><span id="coinN" hidden></span>
+<div class="rtitle"><h1 style="font-size:22px;overflow-wrap:anywhere">@${esc(handle)}'S ROOM</h1><div class="k">${lvl} · BED ${fmt(bed)}</div></div>
+<div class="savebox" id="vbox"><b>VISITING</b><p id="vmsg">Looking for the door...</p><div id="vrow"></div></div>
+<p class="fine">You can look around. You can't change anything.</p>`;
+  const bedLink = `<a class="mini" href="/?u=${encodeURIComponent(handle)}">See their bed</a>`;
+  (async () => {
+    if (!CLOUD || CLOUD.hidden(handle)) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; return; }
+    try {
+      const r = await CLOUD.visit(handle);
+      st = { coins: 0, own: [], eq: r.eq || {}, best: {}, earned: 0, coat: r.coat != null && r.coat !== "" && !isNaN(r.coat) ? Number(r.coat) : null };
+      draw(); ev("room-visit");
+      let voter = ""; try { voter = localStorage.getItem("bunkerVoter") || ""; if (!voter) { voter = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); localStorage.setItem("bunkerVoter", voter); } } catch (e) { voter = ""; }
+      let liked = false; try { liked = !!localStorage.getItem("bunkerLiked:" + handle); } catch (e) {}
+      let n = r.likes || 0;
+      $("vmsg").textContent = pet ? "Welcome in. Say hi to the bunkmate." : "Welcome in.";
+      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}`; if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
+      paint();
+    } catch (e) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; }
+  })();
+  return;
+}
 app.innerHTML = `
 <div class="top"><a class="back" href="/">← Hallway</a><div class="coins" aria-label="Coins"><i></i><span id="coinN">0</span></div></div>
 <div class="roomwrap"><svg id="room" viewBox="0 0 300 400" role="img" aria-label="Your bunker room"></svg></div>
@@ -236,7 +262,7 @@ app.innerHTML = `
 ${pet ? mate : PETASK}
 <div id="coats"></div>
 <p>${petLine} ${JOB[lvl]}</p>
-<div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed.</small></div>
+<div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>SAVE YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
 <button class="lnk" id="saveBtn" type="button">Older way: save a room link</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
@@ -261,8 +287,11 @@ function renderCloud() {
   const row = $("cloudRow"), out = $("cloudOut");
   if (code) {
     $("cloudP").textContent = "Saved to the cloud. Your room backs up after every game.";
-    row.innerHTML = `<button class="mini" id="cloudShow" type="button">Show my code</button>`;
+    row.innerHTML = `<button class="mini" id="cloudShow" type="button">Show my code</button><label class="vtog"><input type="checkbox" id="pubTog"> Let neighbours visit my room <small>(view only, no chat)</small></label><span id="pubMsg"></span>`;
     $("cloudShow").onclick = () => showCode();
+    let on = false; try { on = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
+    $("pubTog").checked = on;
+    $("pubTog").onchange = async () => { const want = $("pubTog").checked; $("pubMsg").textContent = "..."; try { await CLOUD.pub(code, want); try { want ? localStorage.setItem("bunkerPub:" + handle, "1") : localStorage.removeItem("bunkerPub:" + handle); } catch (e) {} $("pubMsg").textContent = want ? "Open. Neighbours on your floor can visit." : "Closed."; ev(want ? "room-open-to-visitors" : "room-closed-to-visitors"); } catch (e) { $("pubTog").checked = !want; $("pubMsg").textContent = e.status === 409 ? "Someone else already opened a room under this name." : "Couldn't reach the bunker. Try again."; } };
   } else {
     $("cloudP").textContent = "Keep your coins, items and pet on any phone. You get a code. No email, no password.";
     row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Save to the cloud</button>`;
@@ -291,6 +320,7 @@ renderCloud();
     $("nbT").textContent = "YOUR FLOOR · " + (L ? L[0] : "");
     $("nstrip").innerHTML = near.map(([b, h]) => `<a class="nb" href="/?u=${encodeURIComponent(h)}" data-nb="1"><i style="background:hsl(${hash(h) % 360} 28% 42%)"></i><span>@${esc(h)}</span><em>BED ${fmt(b)}</em></a>`).join("");
     $("nbox").hidden = false;
+    if (CLOUD && CLOUD_ON) CLOUD.pubs(near.map(n => n[1])).then(x => { const open = new Set(x.open || []); document.querySelectorAll("#nstrip .nb").forEach(a => { const h = decodeURIComponent(a.getAttribute("href").split("u=")[1]); if (open.has(h)) { const bd = a.querySelector("em").textContent.replace(/\D/g, ""); a.href = "/room/#v=1&h=" + encodeURIComponent(h) + "&b=" + bd; a.classList.add("vis"); a.querySelector("em").textContent = "VISIT ROOM"; a.dataset.nb = "room"; } }); }).catch(() => {});
     $("nstrip").onclick = e => { if (e.target.closest("[data-nb]")) ev("neighbour-tap"); };
   } catch (e) {}
 })();
