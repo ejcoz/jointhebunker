@@ -653,7 +653,7 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
   const floorSvg = $("floor"), doorSvg = $("door"), fig = $("fig"), cap = $("cap"), views = $("views");
   const RM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches } catch { return false } })();
   // ---- the live count: everyone on the latest manifest (followers export + commenters), and when it was updated
-  const MANIFEST_UPDATED = "2026-11-28T02:25:00Z";   // latest: followers export 27 Nov (about 10:20 PM Atlantic); comments on Episodes 1 and 4, Transmissions 02-03 and three trial reels pulled 27 Nov
+  const MANIFEST_UPDATED = "2026-11-28T20:00:00Z";   // latest: comments on Episode 1, Transmissions 02-04 and three trial reels pulled 28 Nov (about 4 PM Atlantic); followers export 28 Nov (about 11:30 AM Atlantic)
   (() => {
     const total = KNOWN.size, next = total < 1000 ? 1000 : total < 10000 ? 10000 : 100000;
     const what = next === 10000 ? "the air starts flowing" : next === 1000 ? "the lights come on" : "the door seals";
