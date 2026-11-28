@@ -268,7 +268,7 @@ ${pet ? mate : PETASK}
 <p>${petLine} ${JOB[lvl]}</p>
 <div class="shr"><button class="mini go" id="shareBtn" type="button">Share my room</button><span id="shareMsg"></span></div>
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
-<div class="savebox" id="cloud"><b>SAVE YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
+<div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
 <button class="lnk" id="saveBtn" type="button">Older way: save a room link</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
 <div class="hint" id="hint"><b>How it works</b><ol><li><b>Play</b> a game to earn coins.</li><li>Open the <b>Catalogue</b> and tap anything to try it on.</li><li>Buy it. It stays in your room.</li></ol><button id="hintX" type="button" aria-label="Got it">Got it</button></div>
@@ -292,15 +292,15 @@ let offerShown = false, offerN = 0;
 function renderCloud() {
   const row = $("cloudRow"), out = $("cloudOut");
   if (code) {
-    $("cloudP").textContent = "Saved to the cloud. Your room backs up after every game. Tick the box and neighbours on your floor can visit your room.";
+    $("cloudP").textContent = "Logged in the Survivor Registry. Your room backs up after every game. Tick the box and neighbours on your floor can visit your room.";
     row.innerHTML = `<button class="mini" id="cloudShow" type="button">Show my code</button><label class="vtog"><input type="checkbox" id="pubTog"> Let neighbours visit my room <small>(view only, no chat)</small></label><span id="pubMsg"></span>`;
     $("cloudShow").onclick = () => showCode();
     let on = false; try { on = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
     $("pubTog").checked = on;
     $("pubTog").onchange = async () => { const want = $("pubTog").checked; $("pubMsg").textContent = "..."; try { await CLOUD.pub(code, want); try { want ? localStorage.setItem("bunkerPub:" + handle, "1") : localStorage.removeItem("bunkerPub:" + handle); } catch (e) {} $("pubMsg").textContent = want ? "Open. Neighbours on your floor can visit." : "Closed."; ev(want ? "room-open-to-visitors" : "room-closed-to-visitors"); } catch (e) { $("pubTog").checked = !want; $("pubMsg").textContent = e.status === 409 ? "Someone else already opened a room under this name." : "Couldn't reach the bunker. Try again."; } };
   } else {
-    $("cloudP").textContent = "Keep your coins, items and pet on any phone, and let neighbours on your floor visit your room. You get a code. No email, no password.";
-    row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Save to the cloud</button>`;
+    $("cloudP").textContent = "Log your room in the Survivor Registry. It keeps your coins, items and pet on any phone, and lets neighbours on your floor visit. You get a registry code. No email, no password.";
+    row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Log my room</button>`;
     $("cloudSave").onclick = () => cloudSaveNow();
   }
 }
@@ -311,21 +311,21 @@ function keepShow(why) {
   if (!CLOUD || !CLOUD_ON || code || VISIT || $("keepB")) return;
   const day = new Date().toDateString(); try { if (localStorage.getItem("bunkerKeepDay") === day) return; localStorage.setItem("bunkerKeepDay", day); } catch (e) {}
   const k = document.createElement("div"); k.id = "keepB"; k.className = "keepb";
-  k.innerHTML = `<p><b>Don't lose your room.</b> Your ${fmt(st.coins)} coins and ${st.own.length} item${st.own.length === 1 ? "" : "s"} only live on this phone. Clear your browser or switch phones and they're gone. Save it free, no email.</p><div><button class="btn go" id="keepY" type="button">Save to the cloud</button><button class="btn" id="keepN" type="button">Not now</button></div>`;
+  k.innerHTML = `<p><b>Don't lose your room.</b> Your ${fmt(st.coins)} coins and ${st.own.length} item${st.own.length === 1 ? "" : "s"} only live on this phone. Clear your browser or switch phones and they're gone. Log it in the Survivor Registry. Free, no email.</p><div><button class="btn go" id="keepY" type="button">Log my room</button><button class="btn" id="keepN" type="button">Not now</button></div>`;
   document.body.appendChild(k); ev("keep-show-" + why);
   $("keepN").onclick = keepHide;
-  $("keepY").onclick = async () => { $("keepY").disabled = true; $("keepY").textContent = "Saving..."; if (await cloudSaveNow()) { k.innerHTML = `<p><b>Saved.</b> Your code is in the Save your room card. Keep it somewhere safe.</p>`; ev("keep-accept"); setTimeout(keepHide, 4500); } else { $("keepY").disabled = false; $("keepY").textContent = "Try again"; } };
+  $("keepY").onclick = async () => { $("keepY").disabled = true; $("keepY").textContent = "Logging..."; if (await cloudSaveNow()) { k.innerHTML = `<p><b>Logged.</b> Your registry code is in the Log your room card. Keep it somewhere safe.</p>`; ev("keep-accept"); setTimeout(keepHide, 4500); } else { $("keepY").disabled = false; $("keepY").textContent = "Try again"; } };
 }
 async function cloudSaveNow() {
-  const b = $("cloudSave"); if (b) { b.disabled = true; b.textContent = "Saving..."; }
+  const b = $("cloudSave"); if (b) { b.disabled = true; b.textContent = "Logging..."; }
   try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save");
     let gift = false; { const g = BY["top-gift-registry"]; if (g && !st.own.includes(g.id)) { st.own.push(g.id); st.eq[freeSpot(g)] = g.id; gift = true; save(); draw(); } }
     renderCloud(); showCode(true, gift); return true; }
-  catch (e) { if (b) { b.disabled = false; b.textContent = "Save to the cloud"; } $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; return false; }
+  catch (e) { if (b) { b.disabled = false; b.textContent = "Log my room"; } $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; return false; }
 }
 function showCode(first, gift) {
   const out = $("cloudOut"); out.hidden = false;
-  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Saved. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
+  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Logged. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is your registry code, the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
   $("codeCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {} $("codeCopy").textContent = ok ? "Copied" : "Press and hold the code to copy"; };
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
@@ -400,7 +400,7 @@ const openBoards = () => {
     ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
       await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game : ""), box = $("bl");
-      if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Save to the cloud, play a game, and be the first.</p>`; return; }
+      if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
         : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
@@ -526,17 +526,17 @@ function play(id) {
         let doorOn = false; try { doorOn = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
         if (CLOUD && CLOUD_ON && ((!code && offerN < 3 && coins > 0) || (code && !doorOn && !offerShown))) {
           offerN++; if (code) offerShown = true; const o = document.createElement("div"); o.className = "offer";
-          o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p id="ofT">Save your room to keep your coins on any phone. Then neighbours on your floor can visit it. First save gets a free Registry tag.</p><button class="btn go" id="ofY" type="button">Save to the cloud</button>`;
+          o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p id="ofT">Log your room in the Survivor Registry to keep your coins on any phone. First entry gets a free Registry tag.</p><button class="btn go" id="ofY" type="button">Log my room</button>`;
           $("gmsg").appendChild(o);
           if (!code) CLOUD.board("game", "week", id).then(bd => {
             const t = $("ofT"); if (!t) return; const rows = bd.rows || [], above = rows.filter(x => x.v > coins).length, nm = gm.n;
-            t.textContent = !rows.length ? `Nobody is on this week's ${nm} board yet. Save your room and take #1. First save gets a free Registry tag.`
-              : above < 10 ? `${coins} would rank #${above + 1} on this week's ${nm} board. Save your room to enter it. First save gets a free Registry tag.`
-              : `This week's ${nm} top 10 starts at ${rows[Math.min(9, rows.length - 1)].v}. You scored ${coins}. Save your room to get on the board. First save gets a free Registry tag.`;
+            t.textContent = !rows.length ? `Nobody is on this week's ${nm} board yet. Log your room and take #1. First entry gets a free Registry tag.`
+              : above < 10 ? `${coins} would rank #${above + 1} on this week's ${nm} board. Log your room to enter it. First entry gets a free Registry tag.`
+              : `This week's ${nm} top 10 starts at ${rows[Math.min(9, rows.length - 1)].v}. You scored ${coins}. Log your room to get on the board. First entry gets a free Registry tag.`;
             ev("offer-rank-shown");
           }).catch(() => {});
           $("ofY").onclick = async () => { const bt = $("ofY"); bt.disabled = true; try {
-            if (!code) { if (!(await cloudSaveNow())) throw 0; keepHide(); bt.textContent = "Saved. Your code is in your room card."; { const t = $("ofT"); if (t) t.textContent = "You're in. A free Registry tag is now on your locker."; } ev("offer-save"); }
+            if (!code) { if (!(await cloudSaveNow())) throw 0; keepHide(); bt.textContent = "Logged. Your code is in your room card."; { const t = $("ofT"); if (t) t.textContent = "Logged. A Registry tag is now on your locker."; } ev("offer-save"); }
             else { await CLOUD.pub(code, true); try { localStorage.setItem("bunkerPub:" + handle, "1"); } catch (e) {} renderCloud(); bt.textContent = "Open. Neighbours can visit."; ev("offer-open-door"); }
           } catch (e) { bt.textContent = "Try again later"; bt.disabled = false; } };
         }
