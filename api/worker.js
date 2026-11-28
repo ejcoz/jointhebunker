@@ -6,7 +6,7 @@ const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60,
   // leaderboard points (uncapped in play; these are only sanity ceilings). Coins stay capped above; the boards rank on points.
   pipes_p: 20000, gen_p: 20000, pantry_p: 20000, shaft_p: 20000, hatch_p: 20000 };
 const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 40 }; // most points per second a human can make
-const DAILY_CAP = 800;          // most coins one player can gain in a day
+const DAILY_CAP = 800;          // (no longer a daily ceiling: board credit is now limited by time between saves, 2 coins a second, so heavy players are not capped)
 const MAX_STATE = 6000;         // bytes of JSON
 const MIN_GAP_MS = 1500;
 const REPORT_HIDE = 3;          // distinct reporters before a name is masked everywhere        // min time between saves for one player
@@ -44,7 +44,7 @@ async function save(req, env) {
   const prevEarned = row ? row.earned : 0, prevDaily = (await env.DB.prepare("SELECT gained FROM daily WHERE player=? AND day=?").bind(id, d).first())?.gained || 0;
   let rise = Math.max(0, st.earned - prevEarned);
   if (created) rise = Math.min(rise, DAILY_CAP); // a first save carries history; trust it up to one day's cap, rest is local
-  const allowed = Math.max(0, Math.min(rise, DAILY_CAP - prevDaily));
+  const allowed = Math.max(0, Math.min(rise, created ? 0 : Math.round(Math.min(21600, (now - row.updated) / 1000) * 2) + 150));
   const earned = created ? Math.min(st.earned, DAILY_CAP * 3) : prevEarned + allowed;
   const kept = JSON.stringify({ ...st, earned });
   await env.DB.batch([
