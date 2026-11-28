@@ -99,7 +99,7 @@ body.nodock #dock{display:none}
 /* game */
 #game{position:fixed;inset:0;background:#0c0906f2;display:none;align-items:center;justify-content:center;z-index:9;padding:12px}
 #game.on{display:flex}
-.gbox{width:100%;max-width:400px}
+.gbox{width:100%;max-width:400px;max-height:100%;overflow-y:auto}#game.done #gsvg{max-height:24vh;width:auto;margin:0 auto}
 .ghead{display:flex;justify-content:space-between;align-items:baseline;font:400 18px Anton,sans-serif;letter-spacing:.05em;margin-bottom:6px;gap:8px}
 #ghud{color:var(--gold);font-size:16px}
 .bar{height:8px;border-radius:6px;background:#2e2c24;overflow:hidden;margin-bottom:8px}
@@ -158,6 +158,10 @@ body.gameopen .tabs{display:none}
 .nb.vis{border-color:var(--gold)}.nb.vis em{color:var(--gold);font-weight:700}
 .vtog{display:block;margin-top:10px;font-size:13px;color:#d8cfb6}.vtog input{width:auto;display:inline-block;margin:0 6px 0 0;padding:0;accent-color:#ffc23a;vertical-align:middle}body.visiting #dock{display:none}.vtog small{color:#8f8568}#pubMsg{display:block;margin-top:6px;font-size:12px;color:#a89c7e}
 .nb:active{background:#1d140d}
+.shift{background:#1b1a15cc;border:1.5px dashed var(--gold);border-radius:12px;padding:10px 14px;display:grid;gap:6px}.shift .sh{display:flex;justify-content:space-between;align-items:baseline}.shift .sh b{font:400 17px Anton,sans-serif;letter-spacing:.06em;color:var(--gold)}.shift .sh span{font:600 13px Fredoka,sans-serif;color:var(--gold)}.shift .dots{display:flex;gap:8px}.shift .dots i{flex:1;height:10px;border-radius:5px;background:#3a372c}.shift .dots i.on{background:var(--c)}.shift small{font-size:12.5px;color:#d8cfb6;line-height:1.35}.shift.ok{border-style:solid}
+.glive{text-align:center;font:400 15px Anton,sans-serif;letter-spacing:.08em;color:#b3aa90;min-height:20px;margin-top:6px}.glive.nb{color:var(--gold);animation:nbp .5s ease-out}@keyframes nbp{0%{transform:scale(1.4)}100%{transform:scale(1)}}
+.sline{margin-top:10px;font-size:13px;color:#d8cfb6}.sline.done{border:1px solid var(--gold);border-radius:10px;padding:8px 10px;background:#1f1b12}.sline.done b{font:400 18px Anton,sans-serif;display:block;color:var(--gold)}
+.goal{margin-top:10px;padding:10px;border:1px dashed #6b5a38;border-radius:10px;font-size:13px;color:#d8cfb6;display:grid;gap:8px;text-align:left}.goal b{display:inline;font:600 13px Fredoka,sans-serif;color:var(--gold)}
 .offer{margin-top:12px;padding:10px;border:1px dashed var(--gold);border-radius:10px;font-size:13px;color:#d8cfb6}.offer p{margin:0 0 8px}
 .crh{background:#1b1a15;border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:13px;color:#d8cfb6}.crh b{font:400 18px Anton,sans-serif;letter-spacing:.06em;color:var(--gold);margin-right:8px}.crh #crT{font:600 13px Fredoka,sans-serif;color:var(--gold)}.crh small{display:block;margin-top:4px;color:#8f8568;font-size:12px}
 .ci{position:relative}.ci .wk{position:absolute;top:8px;left:8px;background:var(--gold);color:#15100a;font:700 9px Inter,sans-serif;letter-spacing:.06em;padding:2px 6px;border-radius:6px}
@@ -190,6 +194,7 @@ body.gameopen .tabs{display:none}
   <div class="ghead"><span id="gname">GAME</span><span id="ghud"></span></div>
   <div class="bar"><i id="gflood"></i></div>
   <svg id="gsvg" viewBox="0 0 300 360"></svg>
+  <div class="glive" id="glive"></div>
   <div class="gmsg" id="gmsg"></div>
   <div class="gfoot"><button id="gquit" type="button">← Quit</button><button id="mute" type="button">Sound on</button></div>
 </div></div>

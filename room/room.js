@@ -408,8 +408,18 @@ const openBoards = () => {
   };
   draw2();
 };
+// ---- Daily Shift: play all five games once a day for a bonus, with a streak (kept on this device) ----
+const SK = "bunkerShift:" + handle;
+const hDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Halifax" });
+const hYest = () => { const [y, m, d] = hDay().split("-").map(Number); return new Date(Date.UTC(y, m - 1, d) - 864e5).toISOString().slice(0, 10); };
+const shiftBonus = n => 20 + 5 * (Math.min(Math.max(n, 1), 7) - 1);
+function shiftGet() { let s = { d: "", done: [], streak: 0, last: "" }; try { const r = JSON.parse(localStorage.getItem(SK)); if (r && typeof r === "object") s = { ...s, ...r, done: Array.isArray(r.done) ? r.done : [] }; } catch (e) {} if (s.d !== hDay()) { s.d = hDay(); s.done = []; } return s; }
+function shiftPut(s) { try { localStorage.setItem(SK, JSON.stringify(s)); } catch (e) {} }
+function shiftInfo() { const s = shiftGet(), t = hDay(), y = hYest(), complete = s.last === t; return { s, complete, live: complete || s.last === y ? s.streak : 0, nextStreak: complete || s.last === y ? s.streak + 1 : 1 }; }
 function games() {
-  $("pgrid").innerHTML = GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${st.best[g.id] ? "Best: " + st.best[g.id] + " coins" : "Not played yet"}</em></button>`).join("");
+  const si = shiftInfo(), n = si.s.done.length, tot = GAMES.length;
+  const strip = `<div class="shift${si.complete ? " ok" : ""}"><div class="sh"><b>DAILY SHIFT</b><span>${si.complete ? "COMPLETE" : n + "/" + tot}</span></div><div class="dots">${GAMES.map(g => `<i class="${si.s.done.includes(g.id) ? "on" : ""}" style="--c:${g.col}"></i>`).join("")}</div><small>${si.complete ? `Shift done. Come back tomorrow for +${shiftBonus(si.nextStreak)} coins${si.live ? ` and a ${si.live + 1}-day streak` : ""}.` : `Play all five once today for +${shiftBonus(si.nextStreak)} coins.${si.live ? ` You are on a ${si.live}-day streak. Keep it going.` : " Start a streak."}`}</small></div>`;
+  $("pgrid").innerHTML = strip + GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${st.best[g.id] ? "Best: " + st.best[g.id] + " coins" : "Not played yet"}${si.s.done.includes(g.id) ? " · done today" : ""}</em></button>`).join("");
 }
 draw(); games();
 ev(pet ? "room-open-pet" : "room-open");
@@ -510,18 +520,34 @@ $("cbar").onclick = e => {
 // ---------- games ----------
 const G = $("game"); let stop = null, gId = null, gT0 = 0;
 function play(id) {
-  const gm = GAMES.find(g => g.id === id); G.classList.add("on"); document.body.classList.add("gameopen");
+  const gm = GAMES.find(g => g.id === id); G.classList.remove("done"); G.classList.add("on"); document.body.classList.add("gameopen");
   $("gname").textContent = gm.n.toUpperCase(); $("gmsg").innerHTML = `<span class="gd">${gm.d}</span>`; $("gflood").style.width = "0";
   const svg = $("gsvg"); svg.onpointerdown = svg.onpointermove = null; svg.innerHTML = "";
   ev("game-start-" + id); gamesRun++; gId = id; gT0 = Date.now();
+  const prevBest = st.best[id] || 0; let nbFired = false; const gl = $("glive"); gl.className = "glive"; gl.textContent = prevBest ? "COINS 0 · BEST " + prevBest : "COINS 0";
   stop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%",
+    live: n => { n = Math.max(0, Math.round(n)); const nb = prevBest > 0 && n > prevBest; gl.className = "glive" + (nb ? " nb" : ""); gl.textContent = nb ? "NEW BEST " + n : "COINS " + n + (prevBest ? " · BEST " + prevBest : ""); if (nb && !nbFired) { nbFired = true; ev("newbest-live"); } },
     end: (coins, line) => {
-      coins = Math.max(0, Math.round(coins)); st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins; save(); draw(); games(); try { localStorage.setItem("bunkerHintSeen", "1"); } catch (e) {} { const hn = $("hint"); if (hn) hn.hidden = true; }
+      coins = Math.max(0, Math.round(coins)); st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins;
+      let sh = null; if (coins > 0) { const s = shiftGet(), t = hDay(); if (!s.done.includes(id)) s.done.push(id); if (s.done.length >= GAMES.length && s.last !== t) { const ns = s.last === hYest() ? s.streak + 1 : 1, bonus = shiftBonus(ns); s.streak = ns; s.last = t; st.coins += bonus; st.earned += bonus; coinsVisit += bonus; sh = { bonus, streak: ns, next: shiftBonus(ns + 1) }; ev("shift-done-d" + Math.min(ns, 7)); } shiftPut(s); }
+      gl.className = "glive"; gl.textContent = ""; G.classList.add("done");
+      save(); draw(); games(); try { localStorage.setItem("bunkerHintSeen", "1"); } catch (e) {} { const hn = $("hint"); if (hn) hn.hidden = true; }
       if (code && CLOUD && coins > 0) CLOUD.score(code, id, coins, (Date.now() - gT0) / 1000).catch(() => {});
       ev("game-" + id + "-secs-" + gb((Date.now() - gT0) / 1000)); gId = null;
       ev("game-" + id + "-" + (coins < 10 ? "0-9" : coins < 20 ? "10-19" : coins < 40 ? "20-39" : coins < 70 ? "40-69" : "70plus"));
-      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div>`;
+      const si2 = shiftInfo(), left = GAMES.filter(g => !si2.s.done.includes(g.id)), nxt = left.find(g => GAMES.indexOf(g) > GAMES.indexOf(gm)) || left[0];
+      const leaves = i => i.id === crateFor(0).weekly ? `${weekLeftDays()} day${weekLeftDays() === 1 ? "" : "s"}` : fmtLeft(crateLeft());
+      const CSn = crateFor(0), cand = [...CSn.daily, CSn.weekly].filter(Boolean).map(x => BY[x]).filter(i => i && !st.own.includes(i.id));
+      const aff = cand.filter(i => i.c <= st.coins).sort((a, b) => b.c - a.c)[0], near = cand.filter(i => i.c > st.coins).sort((a, b) => a.c - b.c)[0];
+      let extra = "";
+      if (sh) extra += `<div class="sline done"><b>SHIFT COMPLETE +${sh.bonus}</b>${sh.streak}-day streak. Come back tomorrow for +${sh.next}.</div>`;
+      else if (!si2.complete && coins > 0) extra += `<div class="sline">Daily shift ${si2.s.done.length}/${GAMES.length}. Finish it for +${shiftBonus(si2.nextStreak)} coins.</div>`;
+      if (aff) { extra += `<div class="goal"><span>You have ${st.coins} coins. <b>${esc(aff.n)}</b> costs ${aff.c} and leaves the crate in ${leaves(aff)}.</span><button class="btn go" id="gs" type="button">Open shop</button></div>`; ev("goal-shown-afford"); }
+      else if (near) { const gap = near.c - st.coins, runs = Math.max(1, Math.ceil(gap / Math.max(10, coins))); extra += `<div class="goal"><span><b>${gap} coins</b> from <b>${esc(near.n)}</b> (${near.c}). About ${runs} more run${runs === 1 ? "" : "s"}. It leaves the crate in ${leaves(near)}.</span></div>`; ev("goal-shown-near"); }
+      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div>${!si2.complete && nxt ? `<div class="row"><button class="btn" id="gz" type="button">Shift: ${esc(nxt.n)}</button></div>` : ""}${extra}`;
       $("gx").onclick = closeGame; $("gy").onclick = () => play(id);
+      if ($("gz")) $("gz").onclick = () => { ev("shift-next-tap"); play(nxt.id); };
+      if ($("gs")) $("gs").onclick = () => { ev("goal-shop-tap"); closeGame(); cat = "crate"; openCat(); };
       try {
         let doorOn = false; try { doorOn = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
         if (CLOUD && CLOUD_ON && ((!code && offerN < 3 && coins > 0) || (code && !doorOn && !offerShown))) {

@@ -39,7 +39,7 @@ start(h) {
     g.next -= dt; if (g.next <= 0) { spawn(); g.next = pace * rnd(.45, 1); }
     for (const [i, L] of g.live) { L.age += dt; if (L.gold && L.age > L.life) { L.n.remove(); g.live.delete(i); } }
     const wet = [...g.live.values()].filter(L => !L.gold).length; if (wet >= 3) g.combo = 0;
-    g.flood += dt * wet * 2.2; h.bar(g.flood); h.hud(`${Math.ceil(Math.max(0, g.t))}s · ${g.score} pts`);
+    g.flood += dt * wet * 2.2; h.bar(g.flood); h.hud(`${Math.ceil(Math.max(0, g.t))}s · ${g.score} pts`); h.live(Math.min(60, Math.round(g.score * .45)));
     if (g.t <= 0 || g.flood >= 100) { g.over = true; h.end(Math.min(60, Math.round(g.score * .45)), g.flood >= 100 ? "The room flooded." : "The pipes are holding."); }
   });
   return () => g.over = true;
@@ -74,7 +74,7 @@ start(h) {
   };
   loop(g, dt => {
     g.t += dt; g.x += g.dir * g.speed * dt; if (g.x > 235) { g.x = 235; g.dir = -1; } if (g.x < 0) { g.x = 0; g.dir = 1; }
-    N.setAttribute("x", 30 + g.x); h.hud(`${g.score} pts · streak ${g.streak}`); h.bar(0);
+    N.setAttribute("x", 30 + g.x); h.hud(`${g.score} pts · streak ${g.streak}`); h.bar(0); h.live(g.score);
     glow.setAttribute("opacity", (+glow.getAttribute("opacity") * .97 + .12 * .03).toFixed(3));
     if (g.t > 60) { g.over = true; h.end(g.score, "The generator's humming."); }
   });
@@ -122,7 +122,7 @@ start(h) {
     g.items.forEach((it, k) => { const target = 205 - k * 60; it.y = Math.min(target + 30, it.y + g.speed * dt); it.n.setAttribute("transform", `translate(150 ${it.y.toFixed(1)})`); });
     const f = g.items[0]; if (f && f.y >= 230) { f.n.remove(); g.items.shift(); fail("TOO SLOW"); }
     S.querySelectorAll(".belt").forEach((b, k) => b.setAttribute("y", ((k * 22 + g.t * g.speed) % 264 - 12).toFixed(1)));
-    h.hud(`${g.score} sorted`); h.bar(0);
+    h.hud(`${g.score} sorted`); h.bar(0); h.live(g.score);
     if (g.t > 75) { g.over = true; h.end(g.score + 5, "Shift over. +5 bonus."); }
   });
   return () => g.over = true;
@@ -161,7 +161,7 @@ start(h) {
         else if (g.inv <= 0) { g.hits++; g.inv = 1; beep(120, .3, "sawtooth", .07); floatText(S, g.x, 290, "OUCH", "#ff3b3b"); if (g.hits >= 3) { g.over = true; h.end(g.coins, `Stuck at B${lvl}.`); return; } }
       } else if (o.y > 380) { o.n.remove(); g.objs.splice(g.objs.indexOf(o), 1); }
     }
-    h.hud(`${g.coins} coins · ${3 - g.hits} ♥`); h.bar(Math.min(100, g.t / 56 * 100));
+    h.hud(`${g.coins} coins · ${3 - g.hits} ♥`); h.live(g.coins); h.bar(Math.min(100, g.t / 56 * 100));
     if (g.t >= 56) { g.over = true; h.end(g.coins + 15, "You reached B7. +15 bonus."); }
   });
   return () => g.over = true;
@@ -180,7 +180,7 @@ start(h) {
   const flash = (i, ms = 380) => { bc[i].setAttribute("fill", BOLT[i][2]); beep(BOLT[i][3], ms / 1000 * .8, "triangle", .08); setTimeout(() => bc[i].setAttribute("fill", "#5e5a48"), ms); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const next = async () => {
-    g.round++; g.seq.push(Math.floor(Math.random() * 4)); g.pos = 0; g.busy = true; M.textContent = `ROUND ${g.round} · WATCH`; h.hud(`round ${g.round}`); h.bar(0);
+    g.round++; g.seq.push(Math.floor(Math.random() * 4)); g.pos = 0; g.busy = true; M.textContent = `ROUND ${g.round} · WATCH`; h.hud(`round ${g.round}`); h.bar(0); h.live((g.round - 1) * 4);
     await wait(650); const sp = Math.max(240, 520 - g.round * 22);
     for (const i of g.seq) { if (g.over) return; flash(i, sp * .75); await wait(sp); }
     g.busy = false; M.textContent = "YOUR TURN";
