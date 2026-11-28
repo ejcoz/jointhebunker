@@ -1,6 +1,6 @@
 // Join the Bunker: your room. Saved on this device. Coins come only from the games.
 (() => {
-const PETS = window.BK_PETS || {}, { SLOTS, CATS, ITEMS, BY, star, crateFor, crateLeft, weekLeftDays } = window.BK_ITEMS, GAMES = window.BK_GAMES;
+const PETS = window.BK_PETS || {}, { SLOTS, SECOND, CATS, ITEMS, BY, star, crateFor, crateLeft, weekLeftDays } = window.BK_ITEMS, GAMES = window.BK_GAMES;
 const LEVELS = [["B1","Entry and decontamination",1,10000],["B2","Command and medical",10001,20000],["B3","The garden",20001,30000],["B4","Commons and pantry",30001,40000],["B5","Main dormitory",40001,70000],["B6","The armory",70001,85000],["B7","Engineering",85001,100000]];
 const JOB = {B1:"Your gas mask hangs by the door. Decontamination drills at dawn.",B2:"Your med kit is on the hook. Someone always needs a doctor.",B3:"Your watering can is by the bunk. The grow-lights never really switch off.",B4:"Your pot and ladle are on the hook. Dinner is at 18:00, sharp.",B5:"Your clock is on the shelf. Lights out at 22:00.",B6:"Your helmet is on the hook, boots by the door. Night watch starts at midnight.",B7:"Your wrench is on the hook. You can feel the generators through the floor."};
 const $ = id => document.getElementById(id), fmt = n => n.toLocaleString("en-US");
@@ -171,8 +171,10 @@ function jobItem() {
 }
 
 // ---------- the room ----------
-let preview = null;   // item being tried on
-const worn = slot => { if (preview && BY[preview].slot === slot) return BY[preview]; const id = st.eq[slot]; return id && BY[id] ? BY[id] : null; };
+let preview = null, pvSlot = null;   // item being tried on, and the spot it is shown in
+const place = i => st.eq[i.slot] === i.id ? i.slot : (SECOND[i.slot] && st.eq[SECOND[i.slot]] === i.id ? SECOND[i.slot] : null);
+const freeSpot = i => (!st.eq[i.slot] || !BY[st.eq[i.slot]]) ? i.slot : (SECOND[i.slot] && (!st.eq[SECOND[i.slot]] || !BY[st.eq[SECOND[i.slot]]]) ? SECOND[i.slot] : i.slot);
+const worn = slot => { if (preview && pvSlot === slot) return BY[preview]; const id = st.eq[slot]; return id && BY[id] ? BY[id] : null; };
 const HEAD = { cat: [186, 150], dog: [186, 302], bird: [264, 192], rabbit: [209, 300], rodent: [264, 280], critter: [218, 312], fish: [96, 222], snake: [258, 262], lizard: [258, 262], turtle: [258, 262] };
 function crown(x, y) { return `<g transform="translate(${x} ${y})"><path d="M-10 0 l-2 -12 l6 6 l6 -10 l6 10 l6 -6 l-2 12z" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.2"/><circle cx="0" cy="-12" r="1.8" fill="#ff3b3b"/></g>`; }
 function cushion(it, x, y, rx, ry) { const c = it.color; return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="#121210" stroke-width="1.5"/><ellipse cx="${x}" cy="${y - 3}" rx="${rx - 10}" ry="${ry - 5}" fill="#ffffff22"/>` + (it.plaid ? `<path d="M${x - rx + 12} ${y} h${2 * rx - 24} M${x} ${y - ry + 2} v${2 * ry - 4}" stroke="#c5221f" stroke-width="3" opacity=".7"/>` : ""); }
@@ -191,16 +193,17 @@ function draw() {
   const hT = "@" + handle;
   a(`<rect x="182" y="82" width="98" height="40" rx="3" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.5"/><text x="231" y="99" text-anchor="middle" style="font:400 15px Anton,sans-serif;fill:#1a1206">BED ${fmt(bed)}</text><text x="231" y="114" text-anchor="middle" ${hT.length > 14 ? `textLength="86" lengthAdjust="spacingAndGlyphs"` : ""} style="font:600 10px Inter,sans-serif;fill:#3a2606">${esc(hT)}</text>`);
   a(jobItem());
-  it("wallA");
+  it("wallA"); { const i2 = worn("wallA2"); if (i2) a(`<g transform="translate(58 2)">${i2.draw(o)}</g>`); }
   a(`<rect x="0" y="140" width="300" height="6" fill="#2e2c24"/><circle cx="96" cy="143" r="5" fill="#4b4838" stroke="#121210"/><circle cx="214" cy="143" r="5" fill="#4b4838" stroke="#121210"/>`);
   it("wallB"); it("rug");
   // bunk
   a(`<rect x="18" y="196" width="208" height="10" fill="#4b4838" stroke="#121210" stroke-width="1.5"/><rect x="18" y="160" width="8" height="140" fill="#3a372c" stroke="#121210"/><rect x="218" y="160" width="8" height="140" fill="#3a372c" stroke="#121210"/>`);
   if (!it("blanket")) a(`<rect x="26" y="178" width="192" height="20" rx="5" fill="#3f5a37" stroke="#121210" stroke-width="1.5"/><rect x="26" y="190" width="192" height="8" rx="4" fill="#2f4229"/><path d="M60 180 q20 6 40 0 M120 182 q24 7 48 0" stroke="#00000044" fill="none" stroke-width="1.5"/>`);
   if (!it("pillow")) a(`<rect x="30" y="166" width="42" height="16" rx="7" fill="#d6d2c2" stroke="#121210"/>`);
+  { const i2 = worn("bedtop"); if (i2) a(`<g transform="translate(54 -70)">${i2.draw(o)}</g>`); }
   a(`<rect x="18" y="206" width="208" height="12" fill="#1b1a15"/>`);
   if (!it("locker")) a(`<rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/>`);
-  it("top"); it("corner");
+  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); }
   // pet
   const petAt = W.length;
   if (pet) {
@@ -444,7 +447,7 @@ function renderCat() {
   $("tabs").innerHTML = CATS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}" type="button">${n}</button>`).join("");
   if (!pet && cat === "pet") { $("grid").innerHTML = `<div style="grid-column:1/-1">${PETASK}</div>`; sel = null; bar(); return; }
   const crh = cat === "crate" ? `<div class="crh" style="grid-column:1/-1"><b>SUPPLY CRATE</b><span id="crT"></span><small>New stock every day at midnight. The weekly rare stays until Monday (${weekLeftDays(CSHIFT)} day${weekLeftDays(CSHIFT) === 1 ? "" : "s"} left). Anything you buy is yours to keep.</small></div>` : "";
-  $("grid").innerHTML = crh + list.map(i => { const own = st.own.includes(i.id), on = st.eq[i.slot] === i.id;
+  $("grid").innerHTML = crh + list.map(i => { const own = st.own.includes(i.id), on = !!place(i);
     return `<button class="ci${sel === i.id ? " sel" : ""}${i.rare ? " rare" : ""}" data-i="${i.id}" type="button">${thumb(i)}<span class="cn">${i.n}</span><span class="cp">${on ? "In your room" : own ? "Owned" : `<i></i>${i.c}`}</span>${cat === "crate" && i.id === CS.weekly ? `<span class="wk">WEEKLY RARE</span>` : ""}</button>`; }).join("");
   if (cat === "crate") crTick();
   bar();
@@ -452,9 +455,9 @@ function renderCat() {
 function bar() {
   const b = $("cbar");
   if (!sel) { b.innerHTML = `<span class="cbt">Tap anything to try it in your room.</span>`; return; }
-  const i = BY[sel], own = st.own.includes(i.id), on = st.eq[i.slot] === i.id;
-  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${SLOTS[i.slot].n}</small></div>` +
-    (on ? `<button class="cb" data-a="off" type="button">Take it out</button>` : own ? `<button class="cb go" data-a="on" type="button">Put it in</button>` :
+  const i = BY[sel], own = st.own.includes(i.id), on = place(i), two = SECOND[i.slot];
+  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${SLOTS[on || i.slot].n}${two && !on ? " or " + SLOTS[two].n.toLowerCase() : ""}</small></div>` +
+    (on ? `<button class="cb" data-a="off" type="button">Take it out</button>${two ? `<button class="cb" data-a="move" type="button">Move to ${esc(SLOTS[on === i.slot ? two : i.slot].n.toLowerCase())}</button>` : ""}` : own ? (two ? `<button class="cb go" data-a="on" type="button">${esc(SLOTS[i.slot].n)}</button><button class="cb go" data-a="on2" type="button">${esc(SLOTS[two].n)}</button>` : `<button class="cb go" data-a="on" type="button">Put it in</button>`) :
       `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`);
 }
 const dockSet = d => document.querySelectorAll("#dock button").forEach(b => b.classList.toggle("on", b.dataset.d === d));
@@ -476,12 +479,15 @@ $("dock").onclick = e => {
 };
 crateDot();
 $("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; renderCat(); $("grid").scrollTop = 0; } };
-$("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = st.eq[BY[sel].slot] === sel ? null : sel; draw(); renderCat(); };
+$("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
 $("cbar").onclick = e => {
   const b = e.target.closest("[data-a]"); if (!b || !sel) return; const i = BY[sel];
-  if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[i.slot] = i.id; ev("buy-" + i.id); }
-  if (b.dataset.a === "on") st.eq[i.slot] = i.id;
-  if (b.dataset.a === "off") delete st.eq[i.slot];
+  const sec = SECOND[i.slot], clear = () => { if (st.eq[i.slot] === i.id) delete st.eq[i.slot]; if (sec && st.eq[sec] === i.id) delete st.eq[sec]; };
+  if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); }
+  if (b.dataset.a === "on") { clear(); st.eq[i.slot] = i.id; }
+  if (b.dataset.a === "on2" && sec) { clear(); st.eq[sec] = i.id; ev("second-spot-" + i.slot); }
+  if (b.dataset.a === "move" && sec) { const was = place(i); clear(); st.eq[was === i.slot ? sec : i.slot] = i.id; }
+  if (b.dataset.a === "off") clear();
   preview = null; save(); draw(); renderCat();
 };
 

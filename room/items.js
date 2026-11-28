@@ -13,8 +13,13 @@ const SLOTS = {
   corner: { n: "Corner", box: [4, 270, 66, 126] },
   petbed: { n: "Pet bed", box: [90, 300, 160, 70] },
   pettoy: { n: "Pet toy", box: [190, 336, 50, 40] },
-  pethat: { n: "Pet hat", box: [130, 150, 80, 50] }
+  pethat: { n: "Pet hat", box: [130, 150, 80, 50] },
+  // second spots: the same items, shown in another place (wallA2 = small frame beside the lamp, corner2 = right corner, bedtop = sitting on the bed)
+  wallA2: { n: "Second poster", box: [136, 78, 46, 56] },
+  corner2: { n: "Right corner", box: [230, 270, 66, 126] },
+  bedtop: { n: "On the bed", box: [150, 120, 62, 60] }
 };
+const SECOND = { wallA: "wallA2", corner: "corner2", top: "bedtop" };
 const CATS = [["crate", "Today"], ["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
 const I = [];
 const add = (id, n, c, slot, cat, d, draw, x = {}) => I.push(Object.assign({ id, n, c, slot, cat, d, draw }, x));
@@ -213,5 +218,5 @@ const crateFor = (shift = 0) => {
 const crateLeft = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Halifax", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(Date.now()).filter(x => x.type !== "literal").map(x => [x.type, +x.value])); return 86400 - (p.hour * 3600 + p.minute * 60 + p.second); };
 const weekLeftDays = (shift = 0) => 7 - (((halifaxDay() + shift) - 4) % 7 + 7) % 7;
 
-window.BK_ITEMS = { SLOTS, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star, crateFor, crateLeft, weekLeftDays };
+window.BK_ITEMS = { SLOTS, SECOND, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star, crateFor, crateLeft, weekLeftDays };
 })();
