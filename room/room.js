@@ -236,11 +236,11 @@ app.innerHTML = `
 ${pet ? mate : PETASK}
 <div id="coats"></div>
 <p>${petLine} ${JOB[lvl]}</p>
+<div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed.</small></div>
+<div class="savebox" id="cloud"><b>SAVE YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
+<form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
+<button class="lnk" id="saveBtn" type="button">Older way: save a room link</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
 <div class="hint" id="hint"><b>How it works</b><ol><li><b>Play</b> a game to earn coins.</li><li>Open the <b>Catalogue</b> and tap anything to try it on.</li><li>Buy it. It stays in your room.</li></ol><button id="hintX" type="button" aria-label="Got it">Got it</button></div>
-<div class="savebox"><b>KEEP YOUR ROOM SAFE</b><p>Your room lives in this browser. Save your room link and it comes back anywhere: Safari, Chrome, a new phone.</p><button class="mini go" id="saveBtn" type="button">Save my room</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
-<div class="savebox" id="cloud"${CLOUD_ON ? "" : " hidden"}><b>SAVE TO THE CLOUD</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
-<form id="rcForm2" class="rcf"><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p></div>
-<div class="savebox"${CLOUD_ON ? "" : " hidden"}><b>LEADERBOARDS</b><p>Top scores in every game, the most coins earned, and floor against floor.</p><button class="mini go" id="boardBtn" type="button">Open leaderboards</button></div>
 <p class="fine">Coins are earned, never bought.</p>`;
 if (pending) {
   const bar = document.createElement("div"); bar.className = "restore";
@@ -280,8 +280,22 @@ function showCode(first) {
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
 renderCloud();
+
+// ---------- neighbours: the survivors on your floor (static shards, hidden names never included) ----------
+(async () => {
+  try {
+    const SZ = 1000, k = Math.floor(bed / SZ), got = [];
+    for (const kk of [k - 1, k, k + 1]) { if (kk < 0 || kk > 99) continue; try { const r = await fetch("/room/nb/" + kk + ".json"); if (!r.ok) continue; for (const e of await r.json()) { const i = e.indexOf(":"); got.push([kk * SZ + +e.slice(0, i), e.slice(i + 1)]); } } catch (e) {} }
+    const near = got.filter(([b, h]) => h !== handle && b !== bed && (!L || (b >= L[2] && b <= L[3]))).sort((a, c) => Math.abs(a[0] - bed) - Math.abs(c[0] - bed)).slice(0, 6).sort((a, c) => a[0] - c[0]);
+    if (!near.length) return;
+    $("nbT").textContent = "YOUR FLOOR · " + (L ? L[0] : "");
+    $("nstrip").innerHTML = near.map(([b, h]) => `<a class="nb" href="/?u=${encodeURIComponent(h)}" data-nb="1"><i style="background:hsl(${hash(h) % 360} 28% 42%)"></i><span>@${esc(h)}</span><em>BED ${fmt(b)}</em></a>`).join("");
+    $("nbox").hidden = false;
+    $("nstrip").onclick = e => { if (e.target.closest("[data-nb]")) ev("neighbour-tap"); };
+  } catch (e) {}
+})();
 // ---------- leaderboards ----------
-$("boardBtn").onclick = () => {
+const openBoards = () => {
   ev("board-open");
   let kind = "coins", period = "week", game = GAMES[0].id;
   const ov = document.createElement("div"); ov.className = "boardov"; document.body.append(ov); document.body.classList.add("gameopen");
@@ -366,6 +380,7 @@ const closeSheets = () => { sheet.classList.remove("on"); $("play").classList.re
 const openCat = () => { closeSheets(); sheet.classList.add("on"); document.body.classList.add("sheetopen"); renderCat(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("cat"); ev("catalogue-open"); };
 const openPlay = () => { closeSheets(); $("play").classList.add("on"); document.body.classList.add("sheetopen"); games(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("play"); ev("play-open"); };
 $("cclose").onclick = closeSheets; $("pclose").onclick = closeSheets;
+const boardTab = document.querySelector('#dock [data-d="board"]'); if (boardTab && !CLOUD_ON) boardTab.hidden = true;
 const petBtn = document.querySelector('#dock [data-d="pet"]');
 if (pet && !COATS[pet[0]]) petBtn.hidden = true; else if (!pet) petBtn.querySelector("span").textContent = "Get a pet";
 $("dock").onclick = e => {
@@ -373,6 +388,7 @@ $("dock").onclick = e => {
   if (d === "room") { closeSheets(); scrollTo({ top: 0, behavior: "smooth" }); }
   if (d === "play") $("play").classList.contains("on") ? closeSheets() : openPlay();
   if (d === "cat") sheet.classList.contains("on") ? closeSheets() : openCat();
+  if (d === "board") { closeSheets(); openBoards(); }
   if (d === "pet") { closeSheets(); if (pet) { if (!coatOpen) { coatOpen = true; coatPicker(); } $("coats").scrollIntoView({ behavior: "smooth", block: "center" }); }
     else { const pa = document.querySelector("#app .petask"); if (pa) { pa.scrollIntoView({ behavior: "smooth", block: "center" }); pa.classList.remove("flash"); void pa.offsetWidth; pa.classList.add("flash"); } } dockSet(d); }
 };
@@ -395,7 +411,7 @@ function play(id) {
   ev("game-start-" + id); gamesRun++; gId = id; gT0 = Date.now();
   stop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%",
     end: (coins, line) => {
-      coins = Math.max(0, Math.round(coins)); st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins; save(); draw(); games();
+      coins = Math.max(0, Math.round(coins)); st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins; save(); draw(); games(); try { localStorage.setItem("bunkerHintSeen", "1"); } catch (e) {} { const hn = $("hint"); if (hn) hn.hidden = true; }
       if (code && CLOUD && coins > 0) CLOUD.score(code, id, coins, (Date.now() - gT0) / 1000).catch(() => {});
       ev("game-" + id + "-secs-" + gb((Date.now() - gT0) / 1000)); gId = null;
       ev("game-" + id + "-" + (coins < 10 ? "0-9" : coins < 20 ? "10-19" : coins < 40 ? "20-39" : coins < 70 ? "40-69" : "70plus"));
