@@ -285,24 +285,26 @@ $("saveBtn").onclick = async () => {
   $("saveMsg").textContent = ok ? "Copied. Paste it in your Notes. Open it any time to get this room back. Save a new link after you buy something." : "Press and hold the link to copy it. Paste it in your Notes. Save a new link after you buy something.";
   ev("room-save-link");
 };
+let offerShown = false;
 function renderCloud() {
   const row = $("cloudRow"), out = $("cloudOut");
   if (code) {
-    $("cloudP").textContent = "Saved to the cloud. Your room backs up after every game.";
+    $("cloudP").textContent = "Saved to the cloud. Your room backs up after every game. Tick the box and neighbours on your floor can visit your room.";
     row.innerHTML = `<button class="mini" id="cloudShow" type="button">Show my code</button><label class="vtog"><input type="checkbox" id="pubTog"> Let neighbours visit my room <small>(view only, no chat)</small></label><span id="pubMsg"></span>`;
     $("cloudShow").onclick = () => showCode();
     let on = false; try { on = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
     $("pubTog").checked = on;
     $("pubTog").onchange = async () => { const want = $("pubTog").checked; $("pubMsg").textContent = "..."; try { await CLOUD.pub(code, want); try { want ? localStorage.setItem("bunkerPub:" + handle, "1") : localStorage.removeItem("bunkerPub:" + handle); } catch (e) {} $("pubMsg").textContent = want ? "Open. Neighbours on your floor can visit." : "Closed."; ev(want ? "room-open-to-visitors" : "room-closed-to-visitors"); } catch (e) { $("pubTog").checked = !want; $("pubMsg").textContent = e.status === 409 ? "Someone else already opened a room under this name." : "Couldn't reach the bunker. Try again."; } };
   } else {
-    $("cloudP").textContent = "Keep your coins, items and pet on any phone. You get a code. No email, no password.";
+    $("cloudP").textContent = "Keep your coins, items and pet on any phone, and let neighbours on your floor visit your room. You get a code. No email, no password.";
     row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Save to the cloud</button>`;
-    $("cloudSave").onclick = async () => {
-      const b = $("cloudSave"); b.disabled = true; b.textContent = "Saving...";
-      try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save"); renderCloud(); showCode(true); }
-      catch (e) { b.disabled = false; b.textContent = "Save to the cloud"; $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; }
-    };
+    $("cloudSave").onclick = () => cloudSaveNow();
   }
+}
+async function cloudSaveNow() {
+  const b = $("cloudSave"); if (b) { b.disabled = true; b.textContent = "Saving..."; }
+  try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save"); renderCloud(); showCode(true); return true; }
+  catch (e) { if (b) { b.disabled = false; b.textContent = "Save to the cloud"; } $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; return false; }
 }
 function showCode(first) {
   const out = $("cloudOut"); out.hidden = false;
@@ -488,6 +490,18 @@ function play(id) {
       ev("game-" + id + "-" + (coins < 10 ? "0-9" : coins < 20 ? "10-19" : coins < 40 ? "20-39" : coins < 70 ? "40-69" : "70plus"));
       $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div>`;
       $("gx").onclick = closeGame; $("gy").onclick = () => play(id);
+      try {
+        let doorOn = false; try { doorOn = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
+        if (CLOUD && CLOUD_ON && !offerShown && (!code || !doorOn)) {
+          offerShown = true; const o = document.createElement("div"); o.className = "offer";
+          o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p>Save your room to keep your coins on any phone. Then neighbours on your floor can visit it.</p><button class="btn go" id="ofY" type="button">Save to the cloud</button>`;
+          $("gmsg").appendChild(o);
+          $("ofY").onclick = async () => { const bt = $("ofY"); bt.disabled = true; try {
+            if (!code) { if (!(await cloudSaveNow())) throw 0; bt.textContent = "Saved. Your code is in your room card."; ev("offer-save"); }
+            else { await CLOUD.pub(code, true); try { localStorage.setItem("bunkerPub:" + handle, "1"); } catch (e) {} renderCloud(); bt.textContent = "Open. Neighbours can visit."; ev("offer-open-door"); }
+          } catch (e) { bt.textContent = "Try again later"; bt.disabled = false; } };
+        }
+      } catch (e) {}
     } });
 }
 function closeGame() { if (gId) { ev("game-" + gId + "-quit-" + gb((Date.now() - gT0) / 1000)); gId = null; } if (stop) stop(); G.classList.remove("on"); document.body.classList.remove("gameopen"); }
