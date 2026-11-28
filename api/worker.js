@@ -5,7 +5,8 @@ const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60 }; // max coins in one run (per design, generous)
 const DAILY_CAP = 800;          // most coins one player can gain in a day
 const MAX_STATE = 6000;         // bytes of JSON
-const MIN_GAP_MS = 1500;        // min time between saves for one player
+const MIN_GAP_MS = 1500;
+const REPORT_HIDE = 3;          // distinct reporters before a name is masked everywhere        // min time between saves for one player
 
 const J = (o, s = 200, req) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...cors(req) } });
 const cors = req => { const o = req && req.headers.get("origin"); return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "vary": "origin" }; };
@@ -102,6 +103,7 @@ async function visit(req, env, url) {
   const h = cleanHandle(url.searchParams.get("handle"));
   const r = h && await env.DB.prepare("SELECT handle,bed,eq,coat FROM pub WHERE handle=?").bind(h).first();
   if (!r) return J({ error: "closed" }, 404, req);
+  if ((await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE handle=?").bind(h).first()).n >= REPORT_HIDE) return J({ error: "closed" }, 404, req);
   const likes = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n;
   return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes }, 200, req);
 }
@@ -122,6 +124,21 @@ async function like(req, env) {
   return J({ ok: true, likes: (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n }, 200, req);
 }
 
+// ---- "report this name": three different reporters mask a name as Survivor B# and close its room. Ethan can review the table.
+async function report(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const h = cleanHandle(b.handle), voter = String(b.voter || "");
+  if (!h || !/^[A-Za-z0-9]{8,40}$/.test(voter)) return J({ error: "bad" }, 400, req);
+  const d = day(), today = (await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE voter=? AND day=?").bind(voter, d).first()).n;
+  if (today >= 20) return J({ error: "slow down" }, 429, req);
+  await env.DB.prepare("INSERT OR IGNORE INTO reports(handle,voter,day) VALUES(?,?,?)").bind(h, voter, d).run();
+  return J({ ok: true }, 200, req);
+}
+async function hiddenList(req, env) {
+  const rows = (await env.DB.prepare("SELECT handle FROM reports GROUP BY handle HAVING COUNT(*) >= ? LIMIT 500").bind(REPORT_HIDE).all()).results || [];
+  return new Response(JSON.stringify({ hidden: rows.map(r => r.handle) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -135,6 +152,8 @@ export default {
       if (url.pathname === "/visit" && req.method === "GET") return await visit(req, env, url);
       if (url.pathname === "/pubs" && req.method === "GET") return await pubs(req, env, url);
       if (url.pathname === "/like" && req.method === "POST") return await like(req, env);
+      if (url.pathname === "/report" && req.method === "POST") return await report(req, env);
+      if (url.pathname === "/hidden" && req.method === "GET") return await hiddenList(req, env);
       return J({ ok: true, service: "bunker-api" }, 200, req);
     } catch (e) { return J({ error: "server" }, 500, req); }
   },

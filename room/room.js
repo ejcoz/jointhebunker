@@ -239,16 +239,17 @@ if (VISIT) {
 <p class="fine">You can look around. You can't change anything.</p>`;
   const bedLink = `<a class="mini" href="/?u=${encodeURIComponent(handle)}">See their bed</a>`;
   (async () => {
+    if (CLOUD) await CLOUD.ready;
     if (!CLOUD || CLOUD.hidden(handle)) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; return; }
     try {
       const r = await CLOUD.visit(handle);
       st = { coins: 0, own: [], eq: r.eq || {}, best: {}, earned: 0, coat: r.coat != null && r.coat !== "" && !isNaN(r.coat) ? Number(r.coat) : null };
       draw(); ev("room-visit");
-      let voter = ""; try { voter = localStorage.getItem("bunkerVoter") || ""; if (!voter) { voter = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); localStorage.setItem("bunkerVoter", voter); } } catch (e) { voter = ""; }
+      const voter = CLOUD.voter();
       let liked = false; try { liked = !!localStorage.getItem("bunkerLiked:" + handle); } catch (e) {}
       let n = r.likes || 0;
       $("vmsg").textContent = pet ? "Welcome in. Say hi to the bunkmate." : "Welcome in.";
-      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}`; if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
+      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}<button class="lnk" id="vRep" type="button">Report this name</button>`; $("vRep").onclick = async () => { try { await CLOUD.report(handle); $("vRep").textContent = "Reported. Thank you."; $("vRep").disabled = true; ev("report-name"); } catch (e) { $("vRep").textContent = "Couldn't send. Try again."; } }; if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
       paint();
     } catch (e) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; }
   })();
@@ -316,6 +317,7 @@ const b64 = buf => { let s = "", u = new Uint8Array(buf); for (let i = 0; i < u.
 async function makeCard() {
   const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
   try { await Promise.all([document.fonts.load("400 40px Anton"), document.fonts.load("600 30px Fredoka")]); } catch (e) {}
+  if (CLOUD) await CLOUD.ready;
   const anon = !!(CLOUD && CLOUD.hidden(handle)), pn = pet && pet[2] ? pet[2] : "", petAnon = !!(pn && CLOUD && (CLOUD.hidden(pn.toLowerCase().replace(/\s+/g, "")) ));
   let svg = $("room").outerHTML;
   if (anon) svg = svg.split("@" + handle).join("Survivor " + lvl);
@@ -353,7 +355,8 @@ $("shareBtn").onclick = async () => {
   try {
     const SZ = 1000, k = Math.floor(bed / SZ), got = [];
     for (const kk of [k - 1, k, k + 1]) { if (kk < 0 || kk > 99) continue; try { const r = await fetch("/room/nb/" + kk + ".json"); if (!r.ok) continue; for (const e of await r.json()) { const i = e.indexOf(":"); got.push([kk * SZ + +e.slice(0, i), e.slice(i + 1)]); } } catch (e) {} }
-    const near = got.filter(([b, h]) => h !== handle && b !== bed && (!L || (b >= L[2] && b <= L[3]))).sort((a, c) => Math.abs(a[0] - bed) - Math.abs(c[0] - bed)).slice(0, 6).sort((a, c) => a[0] - c[0]);
+    if (CLOUD) await CLOUD.ready;
+    const near = got.filter(([b, h]) => h !== handle && !(CLOUD && CLOUD.hidden(h)) && b !== bed && (!L || (b >= L[2] && b <= L[3]))).sort((a, c) => Math.abs(a[0] - bed) - Math.abs(c[0] - bed)).slice(0, 6).sort((a, c) => a[0] - c[0]);
     if (!near.length) return;
     $("nbT").textContent = "YOUR FLOOR · " + (L ? L[0] : "");
     $("nstrip").innerHTML = near.map(([b, h]) => `<a class="nb" href="/?u=${encodeURIComponent(h)}" data-nb="1"><i style="background:hsl(${hash(h) % 360} 28% 42%)"></i><span>@${esc(h)}</span><em>BED ${fmt(b)}</em></a>`).join("");
@@ -375,13 +378,13 @@ const openBoards = () => {
     <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
     <div id="bl"><p>Loading...</p></div>`;
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
-    ov.onclick = e => { const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
+    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
-      const r = await CLOUD.board(kind, period, kind === "game" ? game : ""), box = $("bl");
+      await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game : ""), box = $("bl");
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Save to the cloud, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
-        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b></li>`).join("")}</ol>`;
+        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
     } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
   };
   draw2();

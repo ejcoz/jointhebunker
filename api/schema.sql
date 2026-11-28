@@ -42,3 +42,11 @@ CREATE TABLE IF NOT EXISTS likes (
   PRIMARY KEY (handle, voter)
 );
 CREATE INDEX IF NOT EXISTS likes_voter_day ON likes(voter, day);
+-- report this name (3 distinct reporters hide a name)
+CREATE TABLE IF NOT EXISTS reports (
+  handle TEXT NOT NULL,
+  voter TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (handle, voter)
+);
+CREATE INDEX IF NOT EXISTS reports_voter_day ON reports(voter, day);
