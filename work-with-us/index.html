@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work with us · Join the Bunker</title>
+<meta name="description" content="Put your game or gear inside Enter the Bunker. A short story series with a fast-growing audience, a clearly labelled Supply Drop, and a PG-13 rule that never bends.">
+<meta property="og:title" content="Work with us · Join the Bunker">
+<meta property="og:description" content="Put your game or gear inside Enter the Bunker. A clearly labelled Supply Drop for a fast-growing story audience.">
+<meta property="og:url" content="https://jointhebunker.com/work-with-us/">
+<meta name="theme-color" content="#140e0a">
+<script>window.goatcounter={no_onload:true};window.gcQ=[];window.gcEv=n=>{try{if(window.goatcounter.count)window.goatcounter.count({path:n,title:n,event:true});else gcQ.push(n)}catch(e){}};</script>
+<script data-goatcounter="https://jointhebunker.goatcounter.com/count" async src="//gc.zgo.at/count.js" onload="try{goatcounter.count({path:location.pathname});gcQ.splice(0).forEach(gcEv)}catch(e){}"></script>
+<style>
+/* VOICE: a quartermaster's notice pinned by the blast door. Calm, plain, businesslike.
+   IDEA: a supply request form. What we offer, what we need from you, what we will never carry.
+   PICTURE: the Supply Drop crate, stencilled, with a clear PAID PARTNERSHIP tag.
+   COLOUR and TYPE: rust smog, concrete, hazard yellow, gold for the ask. Anton headings and numbers, Inter body.
+   LAYOUT: back link, title, numbers, the Supply Drop, packages, who we fit, rules, contact. */
+@font-face{font-family:Anton;src:url(/scene/fonts/Anton-Regular.ttf);font-display:swap}
+@font-face{font-family:Fredoka;src:url(/scene/fonts/Fredoka-latin.woff2);font-display:swap}
+:root{color-scheme:dark;--ink:#efe8d4;--muted:#b3aa90;--hz:#f2c230;--gold:#ffc23a;--red:#ff3b3b;--line:#4a3a22;--panel:#1b1a15}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(180deg,#140e0a 0%,#3a2312 60%,#5a3417 100%) fixed;color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font:600 15px Fredoka,sans-serif;background:#15120e}
+.back:hover{border-color:var(--hz)}
+.stripes{height:10px;background:repeating-linear-gradient(-45deg,var(--hz) 0 12px,#15100a 12px 24px);border-radius:2px;margin:18px 0 26px}
+.kicker{font:400 14px Anton,sans-serif;letter-spacing:.18em;color:var(--hz);margin:0 0 8px}
+h1{font:400 clamp(40px,8vw,72px)/1.02 Anton,Impact,sans-serif;margin:0;text-wrap:balance;letter-spacing:.01em}
+h1 b{color:var(--gold);font-weight:400}
+.lede{font-size:clamp(17px,2.3vw,20px);color:#e2dac4;margin:14px 0 0;max-width:56ch}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:12px;background:var(--gold);color:#15100a;border:2px solid var(--gold);font:600 18px Fredoka,sans-serif;text-decoration:none;margin-top:22px}
+.cta:hover{background:#ffd15e}
+.cta.alt{background:transparent;color:var(--gold)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+section{margin-top:clamp(40px,6vw,64px)}
+h2{font:400 clamp(26px,4.4vw,36px)/1.1 Anton,sans-serif;letter-spacing:.04em;margin:0 0 6px}
+h2 small{display:block;font:600 13px Inter,sans-serif;letter-spacing:.18em;color:var(--muted);margin-bottom:6px}
+.sub{color:var(--muted);margin:0 0 18px;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:6px}
+.stat{background:var(--panel);border:1.5px solid var(--line);border-top:5px solid var(--hz);border-radius:12px;padding:16px 16px 14px}
+.stat b{display:block;font:400 clamp(34px,6vw,46px)/1 Anton,sans-serif;color:var(--hz);letter-spacing:.02em}
+.stat span{display:block;margin-top:6px;font-size:14px;color:#d8cfb6;line-height:1.4}
+.asof{font-size:13px;color:var(--muted);margin-top:12px}
+.ages{margin-top:18px;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:16px}
+.ages h3{font:400 18px Anton,sans-serif;letter-spacing:.06em;margin:0 0 12px}
+.bar{display:grid;grid-template-columns:70px 1fr 46px;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.bar i{display:block;height:14px;border-radius:3px;background:repeating-linear-gradient(-45deg,var(--hz) 0 8px,#8a6e12 8px 16px)}
+.bar em{font-style:normal;color:var(--muted);text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,3vw,36px);align-items:center}
+.drop{background:radial-gradient(ellipse at 50% 30%,#4a4636,#25231b);border:1.5px solid var(--line);border-radius:14px;padding:18px}
+.drop svg{display:block;width:100%;height:auto}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.steps li{counter-increment:s;position:relative;padding-left:48px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--hz);color:#15100a;font:400 18px/34px Anton,sans-serif;text-align:center}
+.steps b{display:block;font:600 17px Fredoka,sans-serif;color:var(--gold)}
+.steps span{color:#d8cfb6;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-left:6px solid var(--hz);border-radius:12px;padding:18px}
+.card h3{font:400 22px Anton,sans-serif;letter-spacing:.05em;color:var(--hz);margin:0 0 4px}
+.card .tag{font:600 12px Inter,sans-serif;letter-spacing:.16em;color:var(--muted);margin:0 0 10px}
+.card ul{margin:0;padding-left:18px;color:#e2dac4;font-size:15px}
+.card li{margin:4px 0}
+.card.feat{border-left-color:var(--gold);box-shadow:0 0 0 1.5px var(--gold) inset}
+.card p{margin:10px 0 0;font-size:14px;color:var(--muted)}
+.fit{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fit>div{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:18px}
+.fit h3{font:400 20px Anton,sans-serif;letter-spacing:.06em;margin:0 0 10px}
+.fit .yes h3{color:#9cf04a}
+.fit .no{border-color:#5a2a22}
+.fit .no h3{color:var(--red)}
+.fit ul{margin:0;padding-left:18px;font-size:15px;color:#e2dac4}
+.fit li{margin:5px 0}
+.rules{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.rules li{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:14px 16px 14px 18px;border-left:6px solid var(--gold)}
+.rules b{color:var(--gold);font:600 16px Fredoka,sans-serif}
+.contact{background:var(--panel);border:2px solid var(--gold);border-radius:14px;padding:clamp(18px,3vw,30px)}
+.contact h2{margin-bottom:8px}
+.contact p{margin:0 0 6px;color:#e2dac4;max-width:58ch}
+.mail{display:inline-block;margin-top:10px;font:400 clamp(20px,4.4vw,30px) Anton,sans-serif;letter-spacing:.04em;color:var(--gold);word-break:break-all}
+.need{margin:14px 0 0;padding-left:20px;color:#e2dac4;font-size:15px}
+.need li{margin:3px 0}
+footer{margin-top:44px;color:var(--muted);font-size:13px;line-height:1.5}
+footer a{color:var(--ink)}
+@media (max-width:720px){.two,.fit{grid-template-columns:1fr}.bar{grid-template-columns:62px 1fr 42px}}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Back to the bunker</a>
+  <div class="stripes" aria-hidden="true"></div>
+
+  <p class="kicker">SUPPLY REQUEST · FOR BRANDS AND STUDIOS</p>
+  <h1>Put your name<br>on a <b>supply drop</b></h1>
+  <p class="lede">Enter the Bunker is a short story series where viewers follow to claim a bed in a 100,000-bed bunker. It grew from about 1,500 followers to over 44,000 in about a week. Games, survival gear and other things a bunker would use can arrive as a Supply Drop: a clearly labelled scene, inside the story.</p>
+  <div class="ctas">
+    <a class="cta" id="mail1" href="mailto:hello@jointhebunker.com?subject=Supply%20Drop%20enquiry&amp;body=Hi%2C%0A%0ABrand%20or%20studio%3A%0AWhat%20we%20would%20like%20to%20feature%3A%0ATarget%20dates%3A%0ABudget%20range%3A%0A%0AThanks">Email us</a>
+    <a class="cta alt" href="#how">How a Supply Drop works</a>
+  </div>
+
+  <section id="numbers">
+    <h2><small>THE AUDIENCE</small>The numbers</h2>
+    <p class="sub">Real figures from Instagram Insights and the site's own stats. Fresh screenshots are sent on request.</p>
+    <div class="stats">
+      <div class="stat"><b>44K+</b><span>followers of @jointhebunker, up from about 1,500 a week ago</span></div>
+      <div class="stat"><b>200K+</b><span>views on episode 1 alone, with about 8% of viewers following</span></div>
+      <div class="stat"><b>96%</b><span>of episode 1's viewers did not follow the page yet, so a Supply Drop reaches strangers, not just fans</span></div>
+      <div class="stat"><b>20K+</b><span>visits to jointhebunker.com in its first week, where survivors play games and fix up their rooms</span></div>
+    </div>
+    <p class="asof">Followers as of 28 Nov 2026. Episode 1 figures from 24 Nov. Both are climbing, so ask for the latest.</p>
+    <div class="ages">
+      <h3>WHO WATCHES (EPISODE 1, 24 NOV)</h3>
+      <div class="bar"><span>13–17</span><i style="width:21%"></i><em>21%</em></div>
+      <div class="bar"><span>18–24</span><i style="width:38.5%"></i><em>38%</em></div>
+      <div class="bar"><span>25–34</span><i style="width:32%"></i><em>32%</em></div>
+      <div class="bar"><span>35–44</span><i style="width:5.5%"></i><em>5%</em></div>
+      <p class="asof" style="margin-bottom:0">About a fifth of the audience is under 18, which is why everything here is held to a PG-13 rule.</p>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2><small>THE FORMAT</small>What a Supply Drop is</h2>
+    <p class="sub">The bunker's survivors need things. A Supply Drop is the scene where your product turns up and the story reacts to it.</p>
+    <div class="two">
+      <div class="drop">
+        <svg viewBox="0 0 360 300" role="img" aria-label="A stencilled supply crate with a paid partnership tag">
+          <rect width="360" height="300" fill="#2c2a21"/>
+          <rect y="236" width="360" height="64" fill="#1c1b15"/>
+          <path d="M0 236H360" stroke="#f2c230" stroke-width="3" stroke-dasharray="14 10"/>
+          <rect x="70" y="86" width="220" height="150" rx="4" fill="#5c4a2c" stroke="#24231c" stroke-width="5"/>
+          <rect x="70" y="86" width="220" height="26" fill="#6e5a36" stroke="#24231c" stroke-width="5"/>
+          <path d="M70 148H290M70 190H290" stroke="#24231c" stroke-width="4"/>
+          <path d="M70 86l220 150M290 86L70 236" stroke="#4a3a22" stroke-width="3" opacity=".6"/>
+          <text x="180" y="140" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="30" letter-spacing="3" fill="#f2c230">SUPPLY DROP</text>
+          <rect x="96" y="154" width="168" height="40" rx="4" fill="#15120e" stroke="#ffc23a" stroke-width="2.5"/>
+          <text x="180" y="180" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="15" letter-spacing="1" fill="#ffc23a">YOUR BRAND HERE</text>
+          <rect x="214" y="52" width="132" height="30" rx="4" fill="#ff3b3b" transform="rotate(6 280 67)"/>
+          <text x="280" y="73" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="11" letter-spacing="1.2" fill="#fff" transform="rotate(6 280 67)">PAID PARTNERSHIP</text>
+          <path d="M104 86V54M256 86V54" stroke="#a9a48c" stroke-width="3"/>
+          <path d="M104 54Q180 20 256 54" fill="none" stroke="#a9a48c" stroke-width="3"/>
+        </svg>
+      </div>
+      <ol class="steps">
+        <li><b>We brief the story, not just the product</b><span>You tell us what to feature and what is true about it. We write the scene so it fits the series.</span></li>
+        <li><b>The crate arrives</b><span>A short, labelled scene in a Reel, usually with a Story. Survivors open it, react and use it.</span></li>
+        <li><b>It is always labelled</b><span>Every Supply Drop carries the platform's paid partnership label and an on-screen tag.</span></li>
+        <li><b>The story carries on</b><span>The mystery on B8 is never interrupted by a sponsor. The drop sits between clues.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="packages">
+    <h2><small>WHAT YOU CAN BUY</small>Packages</h2>
+    <p class="sub">Pricing is by brief and changes as the page grows, so it is not listed here. Tell us your range and we will propose a package.</p>
+    <div class="cards">
+      <div class="card feat">
+        <h3>The Supply Drop</h3>
+        <p class="tag">REEL + STORY</p>
+        <ul><li>One labelled scene in an Enter the Bunker Reel</li><li>A follow-up Story with a link sticker</li><li>Pinned comment naming your product</li></ul>
+        <p>Our standard package and the best starting point.</p>
+      </div>
+      <div class="card">
+        <h3>Game launch</h3>
+        <p class="tag">FOR STUDIOS</p>
+        <ul><li>Your game turns up in a room of the bunker</li><li>Survivors react in character</li><li>Wishlist or store link in the Story and pinned comment</li></ul>
+        <p>Keys are welcome in place of or alongside a fee, so we can play it first.</p>
+      </div>
+      <div class="card">
+        <h3>On the site</h3>
+        <p class="tag">JOINTHEBUNKER.COM</p>
+        <ul><li>A sponsored item in the daily Supply Crate shop</li><li>Your logo on a game or room</li></ul>
+        <p>Survivors earn coins by playing, so the audience spends time here, not just a tap.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="fit">
+    <h2><small>WHO FITS</small>What we will and won't carry</h2>
+    <p class="sub">The audience is young and trusts the page, so we say no to a lot.</p>
+    <div class="fit">
+      <div class="yes">
+        <h3>A GOOD FIT</h3>
+        <ul>
+          <li>Games rated for teens or younger, especially survival, bunker, strategy and story games</li>
+          <li>Survival, camping and emergency-prep gear</li>
+          <li>Board games, books and comics</li>
+          <li>Headphones, lights, bags and other everyday kit</li>
+          <li>Snacks and drinks with no age restriction</li>
+        </ul>
+      </div>
+      <div class="no">
+        <h3>NOT A FIT</h3>
+        <ul>
+          <li>Anything with graphic violence or sexual content</li>
+          <li>Gambling, betting, loot boxes and crypto</li>
+          <li>Alcohol, vaping, nicotine and cannabis</li>
+          <li>Real weapons</li>
+          <li>Energy drinks and diet or weight-loss products</li>
+          <li>Anything that asks for a child's personal details</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <h2><small>HOW WE WORK</small>Ground rules</h2>
+    <ul class="rules">
+      <li><b>Always disclosed.</b> Every sponsored post uses the platform's paid partnership tool and an on-screen tag.</li>
+      <li><b>You approve the facts, we keep the story.</b> You check claims and links before posting. The plot, the characters and the mystery stay ours.</li>
+      <li><b>Nothing real is sold through the story.</b> Beds, ranks, votes and clues are always free, and no sponsor can buy them.</li>
+      <li><b>No fake endorsements.</b> If we have not tried it, the scene does not say we love it.</li>
+      <li><b>Two rounds of changes.</b> We share a draft before it goes live and adjust it twice.</li>
+    </ul>
+  </section>
+
+  <section id="contact">
+    <div class="contact">
+      <h2>Send us a supply request</h2>
+      <p>One short email is enough. We read every enquiry and reply to the serious ones.</p>
+      <a class="mail" id="mail2" href="mailto:hello@jointhebunker.com?subject=Supply%20Drop%20enquiry">hello@jointhebunker.com</a>
+      <ul class="need">
+        <li>Your brand or studio, and the product</li>
+        <li>What you would like featured, and any dates (a launch, a sale)</li>
+        <li>Your budget range, or whether you are offering keys or product</li>
+        <li>Who in your team we should write back to</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Join the Bunker · @jointhebunker · Enter the Bunker is a work of fiction. Audience figures come from Instagram Insights and the site's own analytics and are rounded. <a href="/">Back to the bunker.</a></footer>
+</main>
+<script>
+document.querySelectorAll('a[href^="mailto:"]').forEach(a=>a.addEventListener('click',()=>gcEv('wwu-email-'+a.id)));
+</script>
+</body>
+</html>
