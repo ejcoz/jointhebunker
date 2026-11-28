@@ -2,7 +2,10 @@
 // No accounts, no emails, no free text. A recovery code is the only key; only its hash is stored.
 const ORIGINS = ["https://jointhebunker.com", "https://www.jointhebunker.com", "https://ejcoz.github.io", "http://localhost:8811"];
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
-const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60 }; // max coins in one run (per design, generous)
+const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60,
+  // leaderboard points (uncapped in play; these are only sanity ceilings). Coins stay capped above; the boards rank on points.
+  pipes_p: 20000, gen_p: 20000, pantry_p: 20000, shaft_p: 20000, hatch_p: 20000 };
+const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 40 }; // most points per second a human can make
 const DAILY_CAP = 800;          // most coins one player can gain in a day
 const MAX_STATE = 6000;         // bytes of JSON
 const MIN_GAP_MS = 1500;
@@ -63,7 +66,7 @@ async function score(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
   const code = normCode(b.code), game = String(b.game), sc = Math.floor(b.score), secs = Number(b.secs);
   if (!code || !(game in GAMES) || !(sc >= 0 && sc <= GAMES[game]) || !(secs >= 3)) return J({ error: "rejected" }, 400, req);
-  if (sc / secs > 6) return J({ error: "rejected" }, 400, req); // more than 6 coins a second is not a human
+  if (sc / secs > (PTS_RATE[game] || 6)) return J({ error: "rejected" }, 400, req); // more than 6 coins (or the game's points rate) a second is not a human
   const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
   await env.DB.prepare("INSERT INTO scores(player,game,day,best) VALUES(?,?,?,?) ON CONFLICT(player,game,day) DO UPDATE SET best=MAX(best,excluded.best)").bind(id, game, day(), sc).run();
   return J({ ok: true }, 200, req);

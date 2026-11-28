@@ -19,7 +19,7 @@ start(h) {
   for (let c = 0; c < 3; c++) b += `<rect x="${54 + c * 90}" y="16" width="12" height="330" fill="#4b4838" stroke="#121210"/>`;
   J.forEach(([x, y]) => b += `<circle cx="${x}" cy="${y}" r="13" fill="#6e6a56" stroke="#121210" stroke-width="2"/>`);
   S.innerHTML = b + `<g id="lk"></g>`;
-  const g = { t: 35, flood: 0, score: 0, combo: 0, live: new Map(), next: .4, over: false };
+  const g = { t: 35, flood: 0, score: 0, pts: 0, combo: 0, live: new Map(), next: .4, over: false };
   const lk = S.querySelector("#lk");
   const spawn = () => {
     const free = J.map((_, i) => i).filter(i => !g.live.has(i)); if (!free.length) return;
@@ -32,15 +32,16 @@ start(h) {
     const n = e.target.closest(".leak"); if (!n || g.over) return;
     const i = +n.dataset.i, L = g.live.get(i), [x, y] = J[i]; n.remove(); g.live.delete(i);
     g.combo++; const pts = (L.gold ? 3 : 1) + (g.combo >= 10 ? 1 : 0); g.score += pts; beep(L.gold ? 880 : 520, .06);
-    floatText(S, x, y - 18, "+" + pts + (g.combo >= 10 ? " COMBO" : ""));
+    const mult = 1 + Math.min(7, Math.floor(g.combo / 5)), lp = (L.gold ? 3 : 1) * mult; g.pts += lp; // leaderboard points: the longer the streak, the more each patch is worth
+    floatText(S, x, y - 18, "+" + lp + (mult > 1 ? " x" + mult : ""));
   };
   loop(g, dt => {
     g.t -= dt; const pace = 1 - .6 * (1 - g.t / 35);
     g.next -= dt; if (g.next <= 0) { spawn(); g.next = pace * rnd(.45, 1); }
     for (const [i, L] of g.live) { L.age += dt; if (L.gold && L.age > L.life) { L.n.remove(); g.live.delete(i); } }
     const wet = [...g.live.values()].filter(L => !L.gold).length; if (wet >= 3) g.combo = 0;
-    g.flood += dt * wet * 2.2; h.bar(g.flood); h.hud(`${Math.ceil(Math.max(0, g.t))}s · ${g.score} pts`); h.live(Math.min(60, Math.round(g.score * .45)));
-    if (g.t <= 0 || g.flood >= 100) { g.over = true; h.end(Math.min(60, Math.round(g.score * .45)), g.flood >= 100 ? "The room flooded." : "The pipes are holding."); }
+    g.flood += dt * wet * 2.2; h.bar(g.flood); h.hud(`${Math.ceil(Math.max(0, g.t))}s · ${g.pts} pts`); h.live(Math.min(60, Math.round(g.score * .45)));
+    if (g.t <= 0 || g.flood >= 100) { g.over = true; if (g.flood < 100) g.pts += Math.round(100 - g.flood) * 2; /* dry-room bonus */ h.end(Math.min(60, Math.round(g.score * .45)), g.flood >= 100 ? "The room flooded." : "The pipes are holding.", g.pts); }
   });
   return () => g.over = true;
 }});
@@ -55,7 +56,7 @@ start(h) {
   <rect id="needle" x="30" y="160" width="5" height="64" rx="2" fill="#ffc23a" stroke="#121210"/>
   <text x="150" y="270" text-anchor="middle" style="font:400 18px Anton,sans-serif;fill:#b3aa90;letter-spacing:.1em">TAP ANYWHERE</text>
   <g id="lives" transform="translate(150 310)"></g>`;
-  const g = { x: 0, dir: 1, speed: 120, zx: 120, zw: 60, score: 0, miss: 0, streak: 0, over: false, t: 0 };
+  const g = { x: 0, dir: 1, speed: 120, zx: 120, zw: 60, score: 0, pts: 0, miss: 0, streak: 0, over: false, t: 0 };
   const Z = S.querySelector("#zone"), P = S.querySelector("#perf"), N = S.querySelector("#needle"), Lv = S.querySelector("#lives"), glow = S.querySelector("#glow");
   const drawLives = () => Lv.innerHTML = [0, 1, 2].map(k => `<circle cx="${(k - 1) * 30}" r="9" fill="${k < 3 - g.miss ? "#ffd27a" : "#3a372c"}" stroke="#121210"/>`).join("");
   const newZone = () => { g.zw = Math.max(18, 60 - g.score * 1.4); g.zx = rnd(34, 266 - g.zw); Z.setAttribute("x", g.zx); Z.setAttribute("width", g.zw); P.setAttribute("x", g.zx + g.zw / 2 - 4); };
@@ -63,20 +64,20 @@ start(h) {
   S.onpointerdown = () => {
     if (g.over) return; const nx = 30 + g.x;
     if (nx + 2.5 >= g.zx && nx + 2.5 <= g.zx + g.zw) {
-      const perfect = Math.abs(nx + 2.5 - (g.zx + g.zw / 2)) <= 5; g.streak++; const pts = perfect ? 3 : 1; g.score += pts;
+      const perfect = Math.abs(nx + 2.5 - (g.zx + g.zw / 2)) <= 5; g.streak++; const pts = perfect ? 3 : 1; g.score += pts; g.pts += pts * (1 + Math.min(4, Math.floor(g.streak / 5)));
       beep(perfect ? 990 : 660, .07); floatText(S, nx, 150, perfect ? "PERFECT +3" : "+1", perfect ? "#9cf04a" : "#ffc23a");
       g.speed = Math.min(420, g.speed + 9); newZone(); glow.setAttribute("opacity", ".22");
     } else {
       g.miss++; g.streak = 0; beep(140, .25, "sawtooth", .06); floatText(S, nx, 150, "MISS", "#ff3b3b"); drawLives();
       S.querySelectorAll(".bulb").forEach((b, k) => { if (k < g.miss * 3) b.setAttribute("fill", "#3a372c"); }); glow.setAttribute("opacity", "0");
-      if (g.miss >= 3) { g.over = true; h.end(g.score, "The lights went out."); }
+      if (g.miss >= 3) { g.over = true; h.end(g.score, "The lights went out.", g.pts); }
     }
   };
   loop(g, dt => {
     g.t += dt; g.x += g.dir * g.speed * dt; if (g.x > 235) { g.x = 235; g.dir = -1; } if (g.x < 0) { g.x = 0; g.dir = 1; }
-    N.setAttribute("x", 30 + g.x); h.hud(`${g.score} pts · streak ${g.streak}`); h.bar(0); h.live(g.score);
+    N.setAttribute("x", 30 + g.x); h.hud(`${g.pts} pts · streak ${g.streak}`); h.bar(0); h.live(g.score);
     glow.setAttribute("opacity", (+glow.getAttribute("opacity") * .97 + .12 * .03).toFixed(3));
-    if (g.t > 60) { g.over = true; h.end(g.score, "The generator's humming."); }
+    if (g.t > 60) { g.over = true; h.end(g.score, "The generator's humming.", g.pts); }
   });
   return () => g.over = true;
 }});
@@ -105,16 +106,16 @@ start(h) {
   const S = h.svg;
   S.innerHTML = `<rect width="300" height="360" fill="#2b2820"/><rect x="118" y="0" width="64" height="250" fill="#3a372c"/>${[...Array(12)].map((_, k) => `<rect class="belt" x="118" y="${k * 22}" width="64" height="2" fill="#4b4838"/>`).join("")}
   <g id="items"></g>` + BIN.map(([n, c, x]) => `<g class="bin" data-b="${n}"><rect x="${x - 46}" y="262" width="92" height="90" rx="10" fill="#1b1a15" stroke="${c}" stroke-width="3"/><text x="${x}" y="340" text-anchor="middle" style="font:400 15px Anton,sans-serif;fill:${c};letter-spacing:.06em">${n}</text><g transform="translate(${x} 296) scale(.9)">${ICONS[n][0]}</g></g>`).join("") + `<g id="lives" transform="translate(150 18)"></g>`;
-  const g = { score: 0, wrong: 0, items: [], next: .2, speed: 70, over: false, t: 0 };
+  const g = { score: 0, pts: 0, streak: 0, wrong: 0, items: [], next: .2, speed: 70, over: false, t: 0 };
   const G = S.querySelector("#items"), Lv = S.querySelector("#lives");
   const drawLives = () => Lv.innerHTML = [0, 1, 2].map(k => `<path transform="translate(${(k - 1) * 24} 0)" d="M0 6 l-7 -7 a4 4 0 0 1 7 -5 a4 4 0 0 1 7 5z" fill="${k < 3 - g.wrong ? "#e8432e" : "#3a372c"}"/>`).join("");
   drawLives();
   const spawn = () => { const kind = pickOne(["FOOD", "MEDICAL", "TOOLS"]), n = el("g", {}, `<rect x="-24" y="-24" width="48" height="48" rx="8" fill="#e8dcc0" stroke="#121210" stroke-width="1.5"/>${pickOne(ICONS[kind])}`); G.appendChild(n); g.items.push({ n, kind, y: -30 }); };
-  const fail = (why) => { g.wrong++; drawLives(); beep(150, .25, "sawtooth", .06); floatText(S, 150, 240, why, "#ff3b3b"); if (g.wrong >= 3) { g.over = true; h.end(g.score, "The pantry's a mess."); } };
+  const fail = (why) => { g.streak = 0; g.wrong++; drawLives(); beep(150, .25, "sawtooth", .06); floatText(S, 150, 240, why, "#ff3b3b"); if (g.wrong >= 3) { g.over = true; h.end(g.score, "The pantry's a mess.", g.pts); } };
   S.onpointerdown = e => {
     const b = e.target.closest(".bin"); if (!b || g.over) return; const it = g.items[0]; if (!it) return;
     it.n.remove(); g.items.shift();
-    if (it.kind === b.dataset.b) { g.score++; beep(600 + Math.min(g.score, 30) * 12, .06); floatText(S, BIN.find(x => x[0] === b.dataset.b)[2], 256, "+1"); g.speed += 4; }
+    if (it.kind === b.dataset.b) { g.score++; g.streak++; g.pts += 10 * (1 + Math.min(4, Math.floor(g.streak / 10))); beep(600 + Math.min(g.score, 30) * 12, .06); floatText(S, BIN.find(x => x[0] === b.dataset.b)[2], 256, "+1"); g.speed += 4; }
     else fail("WRONG BIN");
   };
   loop(g, dt => {
@@ -122,8 +123,8 @@ start(h) {
     g.items.forEach((it, k) => { const target = 205 - k * 60; it.y = Math.min(target + 30, it.y + g.speed * dt); it.n.setAttribute("transform", `translate(150 ${it.y.toFixed(1)})`); });
     const f = g.items[0]; if (f && f.y >= 230) { f.n.remove(); g.items.shift(); fail("TOO SLOW"); }
     S.querySelectorAll(".belt").forEach((b, k) => b.setAttribute("y", ((k * 22 + g.t * g.speed) % 264 - 12).toFixed(1)));
-    h.hud(`${g.score} sorted`); h.bar(0); h.live(g.score);
-    if (g.t > 75) { g.over = true; h.end(g.score + 5, "Shift over. +5 bonus."); }
+    h.hud(`${g.pts} pts · ${g.score} sorted`); h.bar(0); h.live(g.score);
+    if (g.t > 75) { g.over = true; h.end(g.score + 5, "Shift over. +5 bonus.", g.pts + 50); }
   });
   return () => g.over = true;
 }});
@@ -137,7 +138,7 @@ start(h) {
   <text id="depth" x="290" y="28" text-anchor="end" style="font:400 22px Anton,sans-serif;fill:#ffc23a">B1</text>`;
   const W = S.querySelector("#walls"); W.innerHTML = [...Array(10)].map((_, k) => `<rect class="w" x="0" y="${k * 40}" width="14" height="38" fill="#3a372c"/><rect class="w" x="286" y="${k * 40}" width="14" height="38" fill="#3a372c"/>`).join("");
   const O = S.querySelector("#objs"), Lf = S.querySelector("#lift"), D = S.querySelector("#depth");
-  const g = { x: 150, tx: 150, objs: [], t: 0, hits: 0, coins: 0, next: .5, over: false, inv: 0, sp: 140 };
+  const g = { x: 150, tx: 150, objs: [], t: 0, hits: 0, coins: 0, pts: 0, next: .5, over: false, inv: 0, sp: 140 };
   const pt = e => { const r = S.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 300; };
   S.onpointerdown = e => { g.tx = pt(e); S.setPointerCapture && S.setPointerCapture(e.pointerId); };
   S.onpointermove = e => { if (e.buttons || e.pointerType === "touch") g.tx = pt(e); };
@@ -148,7 +149,7 @@ start(h) {
     O.appendChild(n); g.objs.push({ n, x, y: -20, coin, w: coin ? 10 : 24, v: rnd(.9, 1.3) });
   };
   loop(g, dt => {
-    g.t += dt; const lvl = Math.min(7, 1 + Math.floor(g.t / 8)); D.textContent = "B" + lvl; g.sp = 140 + g.t * 4;
+    g.t += dt; g.pts += dt * 5; const lvl = Math.min(7, 1 + Math.floor(g.t / 8)); D.textContent = "B" + lvl; g.sp = 140 + g.t * 4;
     g.x += (Math.max(40, Math.min(260, g.tx)) - g.x) * Math.min(1, dt * 12); Lf.setAttribute("transform", `translate(${g.x.toFixed(1)} 320)`);
     Lf.setAttribute("opacity", g.inv > 0 && Math.floor(g.inv * 10) % 2 ? .4 : 1); g.inv = Math.max(0, g.inv - dt);
     S.querySelectorAll(".w").forEach((w, k) => w.setAttribute("y", (((Math.floor(k / 2) * 40 - g.t * g.sp) % 400 + 400) % 400 - 40).toFixed(1)));
@@ -157,12 +158,12 @@ start(h) {
       o.y += g.sp * o.v * dt; o.n.setAttribute("transform", `translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})`);
       if (o.y > 300 && o.y < 340 && Math.abs(o.x - g.x) < 26 + o.w) {
         o.n.remove(); g.objs.splice(g.objs.indexOf(o), 1);
-        if (o.coin) { g.coins++; beep(760, .05); floatText(S, o.x, 296, "+1"); }
-        else if (g.inv <= 0) { g.hits++; g.inv = 1; beep(120, .3, "sawtooth", .07); floatText(S, g.x, 290, "OUCH", "#ff3b3b"); if (g.hits >= 3) { g.over = true; h.end(g.coins, `Stuck at B${lvl}.`); return; } }
+        if (o.coin) { g.coins++; g.pts += 10; beep(760, .05); floatText(S, o.x, 296, "+1"); }
+        else if (g.inv <= 0) { g.hits++; g.inv = 1; beep(120, .3, "sawtooth", .07); floatText(S, g.x, 290, "OUCH", "#ff3b3b"); if (g.hits >= 3) { g.over = true; h.end(g.coins, `Stuck at B${lvl}.`, Math.round(g.pts)); return; } }
       } else if (o.y > 380) { o.n.remove(); g.objs.splice(g.objs.indexOf(o), 1); }
     }
-    h.hud(`${g.coins} coins · ${3 - g.hits} ♥`); h.live(g.coins); h.bar(Math.min(100, g.t / 56 * 100));
-    if (g.t >= 56) { g.over = true; h.end(g.coins + 15, "You reached B7. +15 bonus."); }
+    h.hud(`${Math.round(g.pts)} pts · ${3 - g.hits} ♥`); h.live(g.coins); h.bar(Math.min(100, g.t / 56 * 100));
+    if (g.t >= 56) { g.over = true; h.end(g.coins + 15, "You reached B7. +15 bonus.", Math.round(g.pts) + 150 + (3 - g.hits) * 50); }
   });
   return () => g.over = true;
 }});
@@ -175,20 +176,20 @@ start(h) {
   <g transform="translate(150 180)"><circle r="34" fill="none" stroke="#8a2a22" stroke-width="7"/><path d="M-34 0 H34 M0 -34 V34" stroke="#8a2a22" stroke-width="6"/><circle r="7" fill="#8a2a22"/></g>` +
     BOLT.map(([x, y, c], i) => `<g class="bolt" data-i="${i}"><circle cx="${x}" cy="${y}" r="34" fill="transparent"/><circle class="bc" cx="${x}" cy="${y}" r="24" fill="#5e5a48" stroke="#121210" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="#2e2c24"/></g>`).join("") +
     `<text id="msg" x="150" y="345" text-anchor="middle" style="font:400 16px Anton,sans-serif;fill:#b3aa90;letter-spacing:.1em">WATCH</text>`;
-  const g = { seq: [], pos: 0, round: 0, busy: true, over: false };
+  const g = { seq: [], pos: 0, pts: 0, round: 0, busy: true, over: false };
   const M = S.querySelector("#msg"), bc = [...S.querySelectorAll(".bc")];
   const flash = (i, ms = 380) => { bc[i].setAttribute("fill", BOLT[i][2]); beep(BOLT[i][3], ms / 1000 * .8, "triangle", .08); setTimeout(() => bc[i].setAttribute("fill", "#5e5a48"), ms); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const next = async () => {
-    g.round++; g.seq.push(Math.floor(Math.random() * 4)); g.pos = 0; g.busy = true; M.textContent = `ROUND ${g.round} · WATCH`; h.hud(`round ${g.round}`); h.bar(0); h.live((g.round - 1) * 4);
+    g.round++; g.seq.push(Math.floor(Math.random() * 4)); g.pos = 0; g.busy = true; M.textContent = `ROUND ${g.round} · WATCH`; h.hud(`round ${g.round} · ${g.pts} pts`); h.bar(0); h.live((g.round - 1) * 4);
     await wait(650); const sp = Math.max(240, 520 - g.round * 22);
     for (const i of g.seq) { if (g.over) return; flash(i, sp * .75); await wait(sp); }
     g.busy = false; M.textContent = "YOUR TURN";
   };
   S.onpointerdown = e => {
     const b = e.target.closest(".bolt"); if (!b || g.busy || g.over) return; const i = +b.dataset.i; flash(i, 220);
-    if (i !== g.seq[g.pos]) { g.over = true; beep(110, .5, "sawtooth", .08); M.textContent = "WRONG KNOCK"; const done = g.round - 1; setTimeout(() => h.end(done * 4, `You held the watch for ${done} round${done === 1 ? "" : "s"}.`), 700); return; }
-    g.pos++; if (g.pos === g.seq.length) { g.busy = true; M.textContent = "HELD"; setTimeout(next, 500); }
+    if (i !== g.seq[g.pos]) { g.over = true; beep(110, .5, "sawtooth", .08); M.textContent = "WRONG KNOCK"; const done = g.round - 1; setTimeout(() => h.end(done * 4, `You held the watch for ${done} round${done === 1 ? "" : "s"}.`, g.pts), 700); return; }
+    g.pos++; if (g.pos === g.seq.length) { g.pts += 10 * g.round; g.busy = true; M.textContent = "HELD"; setTimeout(next, 500); }
   };
   next();
   return () => g.over = true;

@@ -319,10 +319,10 @@ function keepShow(why) {
 }
 // Send this device's best score for each game once, so a newly logged room appears on the game boards straight away.
 function seedScores() {
-  if (!code || !CLOUD || !CLOUD_ON) return; const key = "bunkerSeeded:" + handle;
+  if (!code || !CLOUD || !CLOUD_ON) return; const key = "bunkerSeeded2:" + handle;
   try { if (localStorage.getItem(key)) return; } catch (e) { return; }
-  const list = GAMES.filter(g => (st.best[g.id] || 0) > 0);
-  Promise.all(list.map(g => CLOUD.score(code, g.id, st.best[g.id], 30).then(() => 1, e => e && e.status === 400 ? 1 : 0))).then(r => { if (r.every(Boolean)) { try { localStorage.setItem(key, "1"); } catch (e) {} if (list.length) ev("scores-seeded"); } });
+  const list = GAMES.filter(g => (st.best[g.id + "_p"] || 0) > 0);
+  Promise.all(list.map(g => CLOUD.score(code, g.id + "_p", st.best[g.id + "_p"], 600).then(() => 1, e => e && e.status === 400 ? 1 : 0))).then(r => { if (r.every(Boolean)) { try { localStorage.setItem(key, "1"); } catch (e) {} if (list.length) ev("scores-seeded"); } });
 }
 if (code) setTimeout(seedScores, 3000);
 async function cloudSaveNow() {
@@ -439,7 +439,7 @@ const openBoards = (k0, g0) => {
     $("bv").addEventListener("click", () => { ov.remove(); });
     ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
-      await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game : ""), box = $("bl");
+      await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
@@ -459,7 +459,7 @@ function shiftInfo() { const s = shiftGet(), t = hDay(), y = hYest(), complete =
 function games() {
   const si = shiftInfo(), n = si.s.done.length, tot = GAMES.length;
   const strip = `<div class="shift${si.complete ? " ok" : ""}"><div class="sh"><b>DAILY SHIFT</b><span>${si.complete ? "COMPLETE" : n + "/" + tot}</span></div><div class="dots">${GAMES.map(g => `<i class="${si.s.done.includes(g.id) ? "on" : ""}" style="--c:${g.col}"></i>`).join("")}</div><small>${si.complete ? `Shift done. Come back tomorrow for +${shiftBonus(si.nextStreak)} coins${si.live ? ` and a ${si.live + 1}-day streak` : ""}.` : `Play all five once today for +${shiftBonus(si.nextStreak)} coins.${si.live ? ` You are on a ${si.live}-day streak. Keep it going.` : " Start a streak."}`}</small></div>`;
-  $("pgrid").innerHTML = strip + GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${st.best[g.id] ? "Best: " + st.best[g.id] + " coins" : "Not played yet"}${si.s.done.includes(g.id) ? " · done today" : ""}</em></button>`).join("");
+  $("pgrid").innerHTML = strip + GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${st.best[g.id + "_p"] ? "Best: " + fmt(st.best[g.id + "_p"]) + " pts" : st.best[g.id] ? "Best: " + st.best[g.id] + " coins" : "Not played yet"}${si.s.done.includes(g.id) ? " · done today" : ""}</em></button>`).join("");
 }
 draw(); games();
 ev(pet ? "room-open-pet" : "room-open");
@@ -570,12 +570,12 @@ function play(id) {
   const prevBest = st.best[id] || 0; let nbFired = false; const gl = $("glive"); gl.className = "glive"; gl.textContent = prevBest ? "COINS 0 · BEST " + prevBest : "COINS 0";
   stop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%",
     live: n => { n = Math.max(0, Math.round(n)); const nb = prevBest > 0 && n > prevBest; gl.className = "glive" + (nb ? " nb" : ""); gl.textContent = nb ? "NEW BEST " + n : "COINS " + n + (prevBest ? " · BEST " + prevBest : ""); if (nb && !nbFired) { nbFired = true; ev("newbest-live"); } },
-    end: (coins, line) => {
-      coins = Math.max(0, Math.round(coins)); st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins;
+    end: (coins, line, pts) => {
+      coins = Math.max(0, Math.round(coins)); pts = Math.max(0, Math.round(pts == null ? coins : pts)); const pbest = pts > (st.best[id + "_p"] || 0); if (pbest) st.best[id + "_p"] = pts; st.coins += coins; st.earned += coins; coinsVisit += coins; const best = coins > (st.best[id] || 0); if (best) st.best[id] = coins;
       let sh = null; if (coins > 0) { const s = shiftGet(), t = hDay(); if (!s.done.includes(id)) s.done.push(id); if (s.done.length >= GAMES.length && s.last !== t) { const ns = s.last === hYest() ? s.streak + 1 : 1, bonus = shiftBonus(ns); s.streak = ns; s.last = t; st.coins += bonus; st.earned += bonus; coinsVisit += bonus; sh = { bonus, streak: ns, next: shiftBonus(ns + 1) }; ev("shift-done-d" + Math.min(ns, 7)); } shiftPut(s); }
       gl.className = "glive"; gl.textContent = ""; G.classList.add("done");
       save(); draw(); games(); try { localStorage.setItem("bunkerHintSeen", "1"); } catch (e) {} { const hn = $("hint"); if (hn) hn.hidden = true; }
-      if (code && CLOUD && coins > 0) CLOUD.score(code, id, coins, (Date.now() - gT0) / 1000).catch(() => {});
+      if (code && CLOUD && pts > 0) CLOUD.score(code, id + "_p", pts, (Date.now() - gT0) / 1000).catch(() => {});
       ev("game-" + id + "-secs-" + gb((Date.now() - gT0) / 1000)); gId = null;
       ev("game-" + id + "-" + (coins < 10 ? "0-9" : coins < 20 ? "10-19" : coins < 40 ? "20-39" : coins < 70 ? "40-69" : "70plus"));
       const si2 = shiftInfo(), left = GAMES.filter(g => !si2.s.done.includes(g.id)), nxt = left.find(g => GAMES.indexOf(g) > GAMES.indexOf(gm)) || left[0];
@@ -587,7 +587,7 @@ function play(id) {
       else if (!si2.complete && coins > 0) extra += `<div class="sline">Daily shift ${si2.s.done.length}/${GAMES.length}. Finish it for +${shiftBonus(si2.nextStreak)} coins.</div>`;
       if (aff) { extra += `<div class="goal"><span>You have ${st.coins} coins. <b>${esc(aff.n)}</b> costs ${aff.c} and leaves the crate in ${leaves(aff)}.</span><button class="btn go" id="gs" type="button">Open shop</button></div>`; ev("goal-shown-afford"); }
       else if (near) { const gap = near.c - st.coins, runs = Math.max(1, Math.ceil(gap / Math.max(10, coins))); extra += `<div class="goal"><span><b>${gap} coins</b> from <b>${esc(near.n)}</b> (${near.c}). About ${runs} more run${runs === 1 ? "" : "s"}. It leaves the crate in ${leaves(near)}.</span></div>`; ev("goal-shown-near"); }
-      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}${best && coins ? " New best." : ""}<div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div><div class="row">${!si2.complete && nxt ? `<button class="btn" id="gz" type="button">Shift: ${esc(nxt.n)}</button>` : ""}<button class="btn" id="gb" type="button">Leaderboard</button></div>${extra}`;
+      $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline"><b>${fmt(pts)} POINTS</b>${pbest && pts ? "New personal best." : "Your best: " + fmt(st.best[id + "_p"] || 0)}</div><div class="row"><button class="btn" id="gx" type="button">Back to my room</button><button class="btn go" id="gy" type="button">Again</button></div><div class="row">${!si2.complete && nxt ? `<button class="btn" id="gz" type="button">Shift: ${esc(nxt.n)}</button>` : ""}<button class="btn" id="gb" type="button">Leaderboard</button></div>${extra}`;
       $("gx").onclick = closeGame; $("gy").onclick = () => play(id);
       $("gb").onclick = () => { ev("board-open-game"); openBoards("game", id); };
       if ($("gz")) $("gz").onclick = () => { ev("shift-next-tap"); play(nxt.id); };
@@ -598,11 +598,11 @@ function play(id) {
           offerN++; if (code) offerShown = true; const o = document.createElement("div"); o.className = "offer";
           o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p id="ofT">Log your room in the Survivor Registry to keep your coins on any phone. First entry gets a free Registry tag.</p><button class="btn go" id="ofY" type="button">Log my room</button>`;
           $("gmsg").appendChild(o);
-          if (!code) CLOUD.board("game", "week", id).then(bd => {
-            const t = $("ofT"); if (!t) return; const rows = bd.rows || [], above = rows.filter(x => x.v > coins).length, nm = gm.n;
+          if (!code) CLOUD.board("game", "week", id + "_p").then(bd => {
+            const t = $("ofT"); if (!t) return; const rows = bd.rows || [], above = rows.filter(x => x.v > pts).length, nm = gm.n;
             t.textContent = !rows.length ? `Nobody is on this week's ${nm} board yet. Log your room and take #1. First entry gets a free Registry tag.`
-              : above < 10 ? `${coins} would rank #${above + 1} on this week's ${nm} board. Log your room to enter it. First entry gets a free Registry tag.`
-              : `This week's ${nm} top 10 starts at ${rows[Math.min(9, rows.length - 1)].v}. You scored ${coins}. Log your room to get on the board. First entry gets a free Registry tag.`;
+              : above < 10 ? `${fmt(pts)} points would rank #${above + 1} on this week's ${nm} board. Log your room to enter it. First entry gets a free Registry tag.`
+              : `This week's ${nm} top 10 starts at ${rows[Math.min(9, rows.length - 1)].v}. You scored ${fmt(pts)} points. Log your room to get on the board. First entry gets a free Registry tag.`;
             ev("offer-rank-shown");
           }).catch(() => {});
           $("ofY").onclick = async () => { const bt = $("ofY"); bt.disabled = true; try {
