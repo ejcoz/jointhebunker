@@ -229,7 +229,7 @@ function draw() {
 const petLine = pet ? (() => { const [k, lab, name, n] = pet;
   return { cat: `${name || "Your cat"} found the warm spot on your bunk before you did.`, dog: `${name || "Your dog"} won't leave your side.${n > 1 ? " Neither will the other one." : ""}`, fish: `${name || "Your fish"} has the best view in the room.`, bird: `${name || "Your bird"} watches the door. Nothing gets past.`,
     rabbit: `${name || "Your rabbit"} already dug a corner of the rug.`, rodent: `${name || "Your " + lab.toLowerCase()} runs laps all night. You'll get used to it.`, snake: `${name || "Your snake"} likes the warm pipes.`, lizard: `${name || "Your " + lab.toLowerCase()} likes the warm pipes.`, turtle: `${name || "Your " + lab.toLowerCase()} is in no hurry. Nobody down here is.`, critter: `${name || "Your " + lab.toLowerCase()} made it down. Nobody asked how.` }[k]; })() : "";
-const PETASK = `<div class="petask"><div class="pa-ic">🐾</div><div class="pa-t"><b>NO BUNKMATE YET?</b><span>Comment on the latest Transmission with the animal and its name. It moves in at the next manifest update.</span></div><a class="pa-go" href="https://www.instagram.com/jointhebunker/" target="_blank" rel="noopener" data-ask="1">Comment on Instagram</a></div>`;
+const PETASK = `<div class="petask"><div class="pa-ic">🐾</div><div class="pa-t"><b>NO BUNKMATE YET?</b><span>Comment on the latest Transmission with the animal and its name. It moves in at the next manifest update.</span></div><a class="pa-go" href="https://www.instagram.com/jointhebunker/" target="_blank" rel="noopener" data-ask="1">Comment on Instagram</a><button class="pa-go pa-vote" data-vote="pet" type="button">Vote for the next pet</button></div>`;
 const COATS = { cat: ["Ginger", "Black", "Grey", "White", "Brown"], dog: ["Tan", "Black", "Golden", "White", "Brown & white"], rabbit: ["White", "Fawn", "Grey", "Brown"], rodent: ["Golden", "Ginger", "White", "Grey"], bird: ["Green", "Blue", "Red", "Yellow"] };
 const mate = pet ? `<div class="mate"><div style="flex:1"><small>BUNKMATE</small><b>${esc((pet[2] ? pet[2] + " · " : "") + (pet[3] > 1 ? pet[3] + " " + (/fish|sheep/i.test(pet[1]) ? pet[1] : pet[1] + "s") : pet[1])).toUpperCase()}</b></div>${COATS[pet[0]] ? `<button class="mini" id="styleBtn" type="button">Style ${esc(pet[2] ? pet[2].split(" & ")[0] : "them")}</button>` : ""}</div>` : "";
 if (VISIT) {
@@ -267,6 +267,7 @@ ${pet ? mate : PETASK}
 <div id="coats"></div>
 <p>${petLine} ${JOB[lvl]}</p>
 <div class="shr"><button class="mini go" id="shareBtn" type="button">Share my room</button><span id="shareMsg"></span></div>
+<div class="savebox votebox"><b>WHAT SHOULD WE ADD?</b><p>Vote for the next pet, room theme, game or feature. The most wanted gets built.</p><button class="mini go" data-vote="" type="button">Vote</button></div>
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
@@ -392,6 +393,36 @@ $("shareBtn").onclick = async () => {
     $("nstrip").onclick = e => { if (e.target.closest("[data-nb]")) ev("neighbour-tap"); };
   } catch (e) {}
 })();
+// ---------- vote: what should we add next? Preset choices only, one vote per topic, needs a logged room ----------
+const openVote = start => {
+  const V = (window.BK_VOTE || { cats: [] }).cats; if (!V.length) return; ev("vote-open");
+  let cur = V.some(c => c.id === start) ? start : V[0].id, tally = {}, mine = {}, msg = "Loading...";
+  const ov = document.createElement("div"); ov.className = "boardov voteov"; document.body.append(ov); document.body.classList.add("gameopen");
+  const draw3 = () => {
+    const c = V.find(x => x.id === cur), t = tally[cur] || {}, max = Math.max(1, ...c.opts.map(o => t[o[0]] || 0));
+    const opts = c.opts.map(o => ({ id: o[0], label: o[1], n: t[o[0]] || 0, ship: o[2] === "shipped" })).sort((a, b) => (a.id === "other") - (b.id === "other") || b.n - a.n);
+    ov.innerHTML = `<div class="bh"><b>WHAT'S NEXT?</b><button class="mini" id="vx" type="button">Done</button></div>
+    <div class="bt">${V.map(x => `<button class="mini${x.id === cur ? " go" : ""}" data-c="${x.id}" type="button">${esc(x.tab)}${mine[x.id] ? " ✓" : ""}</button>`).join("")}</div>
+    <p class="vsub">${esc(c.sub)} One vote per topic. You can change it any time.</p>
+    ${code ? "" : `<div class="offer"><p>Log your room in the Survivor Registry to vote. It's free, with no email and no password.</p><button class="btn go" id="vlog" type="button">Log my room</button></div>`}
+    <div class="vlist">${opts.map(o => `<button class="vo${mine[cur] === o.id ? " me" : ""}" data-o="${o.id}" type="button"><i style="width:${Math.round(o.n / max * 100)}%"></i><span>${esc(o.label)}${o.ship ? " <em>SHIPPED</em>" : ""}</span><b>${o.n}</b></button>`).join("")}</div>
+    <p class="vmsg">${esc(msg)}</p>`;
+  };
+  const load = async keep => { try { const r = await CLOUD.votes(code || ""); tally = r.tally || {}; mine = r.mine || {}; if (!keep) msg = ""; } catch (e) { msg = "Couldn't load the votes. Try again in a minute."; } draw3(); };
+  ov.onclick = async e => {
+    if (e.target.closest("#vx")) { ov.remove(); document.body.classList.remove("gameopen"); return; }
+    const cb = e.target.closest("[data-c]"); if (cb) { cur = cb.dataset.c; msg = ""; draw3(); return; }
+    if (e.target.closest("#vlog")) { ev("vote-login-tap"); msg = "Logging..."; draw3(); if (await cloudSaveNow()) { msg = "Logged. Your registry code is in the Log your room card. Now pick one."; ev("vote-login-ok"); await load(true); return; } msg = "Couldn't reach the bunker. Try again in a minute."; draw3(); return; }
+    const ob = e.target.closest("[data-o]"); if (!ob) return;
+    if (!code) { msg = "Log your room first to vote."; draw3(); return; }
+    const id = ob.dataset.o, was = mine[cur]; if (was === id) return;
+    const t = tally[cur] = tally[cur] || {}; if (was) t[was] = Math.max(0, (t[was] || 0) - 1); t[id] = (t[id] || 0) + 1; mine[cur] = id; msg = "Vote counted."; draw3();
+    try { await CLOUD.vote(code, cur, id); ev("vote-" + cur + "-" + id); }
+    catch (er) { t[id] = Math.max(0, (t[id] || 1) - 1); if (was) { t[was] = (t[was] || 0) + 1; mine[cur] = was; } else delete mine[cur]; msg = "Couldn't reach the bunker. Try again."; draw3(); }
+  };
+  draw3(); load();
+};
+document.addEventListener("click", e => { const v = e.target.closest("[data-vote]"); if (v) { ev("vote-tap-" + (v.dataset.vote || "card")); openVote(v.dataset.vote); } });
 // ---------- leaderboards ----------
 const openBoards = (k0, g0) => {
   ev("board-open");
@@ -400,11 +431,12 @@ const openBoards = (k0, g0) => {
   const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
   const draw2 = async () => {
     const kinds = [["coins", "Coins"], ["floors", "Floors"], ...GAMES.map(g => ["g:" + g.id, g.n])], periods = [["today", "Today"], ["week", "This week"], ["all", "All time"]];
-    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><button class="mini" id="bx" type="button">Done</button></div>
+    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns"><button class="mini go" data-vote="" id="bv" type="button">Vote</button><button class="mini" id="bx" type="button">Done</button></span></div>
     <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
     <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
     <div id="bl"><p>Loading...</p></div>`;
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
+    $("bv").addEventListener("click", () => { ov.remove(); });
     ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
       await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game : ""), box = $("bl");

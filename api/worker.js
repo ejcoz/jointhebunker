@@ -139,6 +139,24 @@ async function hiddenList(req, env) {
   return new Response(JSON.stringify({ hidden: rows.map(r => r.handle) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } });
 }
 
+// ---- vote: what should we add next? Preset choices only, one vote per topic per player, needs a logged room.
+const VOTE_CATS = ["pet", "theme", "game", "feature"];
+async function vote(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const code = normCode(b.code), cat = String(b.cat), choice = String(b.choice);
+  if (!code || !VOTE_CATS.includes(cat) || !/^[a-z0-9-]{1,30}$/.test(choice)) return J({ error: "rejected" }, 400, req);
+  const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
+  await env.DB.prepare("INSERT INTO votes(player,cat,choice,day) VALUES(?,?,?,?) ON CONFLICT(player,cat) DO UPDATE SET choice=excluded.choice,day=excluded.day").bind(id, cat, choice, day()).run();
+  return J({ ok: true }, 200, req);
+}
+async function votes(req, env, url) {
+  const rows = (await env.DB.prepare("SELECT cat,choice,COUNT(*) n FROM votes GROUP BY cat,choice ORDER BY n DESC LIMIT 300").all()).results || [];
+  const tally = {}; for (const r of rows) (tally[r.cat] = tally[r.cat] || {})[r.choice] = r.n;
+  const code = normCode(url.searchParams.get("code")); let mine = {};
+  if (code) { const mr = (await env.DB.prepare("SELECT cat,choice FROM votes WHERE player=?").bind(await sha(code)).all()).results || []; for (const r of mr) mine[r.cat] = r.choice; }
+  return new Response(JSON.stringify({ tally, mine }), { headers: { "content-type": "application/json", "cache-control": code ? "no-store" : "public, max-age=30", ...cors(req) } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -154,6 +172,8 @@ export default {
       if (url.pathname === "/like" && req.method === "POST") return await like(req, env);
       if (url.pathname === "/report" && req.method === "POST") return await report(req, env);
       if (url.pathname === "/hidden" && req.method === "GET") return await hiddenList(req, env);
+      if (url.pathname === "/vote" && req.method === "POST") return await vote(req, env);
+      if (url.pathname === "/votes" && req.method === "GET") return await votes(req, env, url);
       return J({ ok: true, service: "bunker-api" }, 200, req);
     } catch (e) { return J({ error: "server" }, 500, req); }
   },

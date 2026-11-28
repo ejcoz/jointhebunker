@@ -20,6 +20,8 @@ window.BK_CLOUD = {
   pubs: handles => j("/pubs?handles=" + encodeURIComponent(handles.join(","))),
   like: (handle, voter) => post("/like", { handle, voter }),
   score: (code, game, score, secs) => post("/score", { code, game, score, secs }),
+  vote: (code, cat, choice) => post("/vote", { code, cat, choice }),
+  votes: code => j("/votes" + (code ? "?code=" + encodeURIComponent(code) : "")),
   board: (kind, period, game) => j("/board?kind=" + kind + "&period=" + period + (game ? "&game=" + game : "")),
 };
 })();

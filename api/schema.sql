@@ -50,3 +50,13 @@ CREATE TABLE IF NOT EXISTS reports (
   PRIMARY KEY (handle, voter)
 );
 CREATE INDEX IF NOT EXISTS reports_voter_day ON reports(voter, day);
+
+-- votes: what should we add next (one vote per topic per player)
+CREATE TABLE IF NOT EXISTS votes (
+  player TEXT NOT NULL,
+  cat TEXT NOT NULL,
+  choice TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (player, cat)
+);
+CREATE INDEX IF NOT EXISTS votes_cat ON votes(cat, choice);
