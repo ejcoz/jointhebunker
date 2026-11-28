@@ -316,11 +316,19 @@ function keepShow(why) {
   $("keepN").onclick = keepHide;
   $("keepY").onclick = async () => { $("keepY").disabled = true; $("keepY").textContent = "Logging..."; if (await cloudSaveNow()) { k.innerHTML = `<p><b>Logged.</b> Your registry code is in the Log your room card. Keep it somewhere safe.</p>`; ev("keep-accept"); setTimeout(keepHide, 4500); } else { $("keepY").disabled = false; $("keepY").textContent = "Try again"; } };
 }
+// Send this device's best score for each game once, so a newly logged room appears on the game boards straight away.
+function seedScores() {
+  if (!code || !CLOUD || !CLOUD_ON) return; const key = "bunkerSeeded:" + handle;
+  try { if (localStorage.getItem(key)) return; } catch (e) { return; }
+  const list = GAMES.filter(g => (st.best[g.id] || 0) > 0);
+  Promise.all(list.map(g => CLOUD.score(code, g.id, st.best[g.id], 30).then(() => 1, e => e && e.status === 400 ? 1 : 0))).then(r => { if (r.every(Boolean)) { try { localStorage.setItem(key, "1"); } catch (e) {} if (list.length) ev("scores-seeded"); } });
+}
+if (code) setTimeout(seedScores, 3000);
 async function cloudSaveNow() {
   const b = $("cloudSave"); if (b) { b.disabled = true; b.textContent = "Logging..."; }
   try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save");
     let gift = false; { const g = BY["top-gift-registry"]; if (g && !st.own.includes(g.id)) { st.own.push(g.id); st.eq[freeSpot(g)] = g.id; gift = true; save(); draw(); } }
-    renderCloud(); showCode(true, gift); return true; }
+    renderCloud(); showCode(true, gift); seedScores(); return true; }
   catch (e) { if (b) { b.disabled = false; b.textContent = "Log my room"; } $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; return false; }
 }
 function showCode(first, gift) {
