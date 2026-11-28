@@ -288,7 +288,7 @@ $("saveBtn").onclick = async () => {
   $("saveMsg").textContent = ok ? "Copied. Paste it in your Notes. Open it any time to get this room back. Save a new link after you buy something." : "Press and hold the link to copy it. Paste it in your Notes. Save a new link after you buy something.";
   ev("room-save-link");
 };
-let offerShown = false;
+let offerShown = false, offerN = 0;
 function renderCloud() {
   const row = $("cloudRow"), out = $("cloudOut");
   if (code) {
@@ -304,14 +304,28 @@ function renderCloud() {
     $("cloudSave").onclick = () => cloudSaveNow();
   }
 }
+
+// "Don't lose your room" nudge (once a day, only for rooms not saved to the cloud)
+function keepHide() { const k = $("keepB"); if (k) k.remove(); }
+function keepShow(why) {
+  if (!CLOUD || !CLOUD_ON || code || VISIT || $("keepB")) return;
+  const day = new Date().toDateString(); try { if (localStorage.getItem("bunkerKeepDay") === day) return; localStorage.setItem("bunkerKeepDay", day); } catch (e) {}
+  const k = document.createElement("div"); k.id = "keepB"; k.className = "keepb";
+  k.innerHTML = `<p><b>Don't lose your room.</b> Your ${fmt(st.coins)} coins and ${st.own.length} item${st.own.length === 1 ? "" : "s"} only live on this phone. Clear your browser or switch phones and they're gone. Save it free, no email.</p><div><button class="btn go" id="keepY" type="button">Save to the cloud</button><button class="btn" id="keepN" type="button">Not now</button></div>`;
+  document.body.appendChild(k); ev("keep-show-" + why);
+  $("keepN").onclick = keepHide;
+  $("keepY").onclick = async () => { $("keepY").disabled = true; $("keepY").textContent = "Saving..."; if (await cloudSaveNow()) { k.innerHTML = `<p><b>Saved.</b> Your code is in the Save your room card. Keep it somewhere safe.</p>`; ev("keep-accept"); setTimeout(keepHide, 4500); } else { $("keepY").disabled = false; $("keepY").textContent = "Try again"; } };
+}
 async function cloudSaveNow() {
   const b = $("cloudSave"); if (b) { b.disabled = true; b.textContent = "Saving..."; }
-  try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save"); renderCloud(); showCode(true); return true; }
+  try { const r = await CLOUD.save("", handle, bed, st); code = r.code; try { localStorage.setItem("bunkerCode:" + handle, code); } catch (e) {} ev("cloud-save");
+    let gift = false; { const g = BY["top-gift-registry"]; if (g && !st.own.includes(g.id)) { st.own.push(g.id); st.eq[freeSpot(g)] = g.id; gift = true; save(); draw(); } }
+    renderCloud(); showCode(true, gift); return true; }
   catch (e) { if (b) { b.disabled = false; b.textContent = "Save to the cloud"; } $("cloudP").textContent = "Couldn't reach the bunker. Try again in a minute."; return false; }
 }
-function showCode(first) {
+function showCode(first, gift) {
   const out = $("cloudOut"); out.hidden = false;
-  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Saved. " : ""}Write this down or keep it in Notes. It is the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
+  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Saved. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
   $("codeCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {} $("codeCopy").textContent = ok ? "Copied" : "Press and hold the code to copy"; };
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
@@ -442,7 +456,7 @@ function crTick() { clearInterval(crTimer); const t = () => { const e = $("crT")
 function crateDot() { let seen = ""; try { seen = localStorage.getItem("bunkerCrateSeen") || ""; } catch (e) {} const b = document.querySelector('#dock button[data-d="cat"]'); if (b) b.classList.toggle("fresh", seen !== String(crateFor(CSHIFT).day)); }
 function renderCat() {
   const CS = crateFor(CSHIFT), inCrate = i => CS.daily.includes(i.id) || i.id === CS.weekly;
-  const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)));
+  const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)) && (!i.gift || st.own.includes(i.id)));
   if (cat === "crate") { try { localStorage.setItem("bunkerCrateSeen", String(CS.day)); } catch (e) {} crateDot(); }
   $("tabs").innerHTML = CATS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}" type="button">${n}</button>`).join("");
   if (!pet && cat === "pet") { $("grid").innerHTML = `<div style="grid-column:1/-1">${PETASK}</div>`; sel = null; bar(); return; }
@@ -461,7 +475,8 @@ function bar() {
       `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`);
 }
 const dockSet = d => document.querySelectorAll("#dock button").forEach(b => b.classList.toggle("on", b.dataset.d === d));
-const closeSheets = () => { sheet.classList.remove("on"); $("play").classList.remove("on"); document.body.classList.remove("sheetopen"); if (preview || sel) { preview = null; sel = null; draw(); } dockSet("room"); };
+let keepPending = false;
+const closeSheets = () => { if (keepPending) { keepPending = false; setTimeout(() => keepShow("buy"), 700); } sheet.classList.remove("on"); $("play").classList.remove("on"); document.body.classList.remove("sheetopen"); if (preview || sel) { preview = null; sel = null; draw(); } dockSet("room"); };
 const openCat = () => { { let seen = ""; try { seen = localStorage.getItem("bunkerCrateSeen") || ""; } catch (e) {} if (seen !== String(crateFor(CSHIFT).day)) cat = "crate"; } closeSheets(); sheet.classList.add("on"); document.body.classList.add("sheetopen"); renderCat(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("cat"); ev("catalogue-open"); };
 const openPlay = () => { closeSheets(); $("play").classList.add("on"); document.body.classList.add("sheetopen"); games(); scrollTo({ top: 0, behavior: "smooth" }); dockSet("play"); ev("play-open"); };
 $("cclose").onclick = closeSheets; $("pclose").onclick = closeSheets;
@@ -478,12 +493,13 @@ $("dock").onclick = e => {
     else { const pa = document.querySelector("#app .petask"); if (pa) { pa.scrollIntoView({ behavior: "smooth", block: "center" }); pa.classList.remove("flash"); void pa.offsetWidth; pa.classList.add("flash"); } } dockSet(d); }
 };
 crateDot();
+if (!VISIT && (st.earned >= 100 || st.own.length >= 3)) setTimeout(() => keepShow("load"), 5000);
 $("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; renderCat(); $("grid").scrollTop = 0; } };
 $("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
 $("cbar").onclick = e => {
   const b = e.target.closest("[data-a]"); if (!b || !sel) return; const i = BY[sel];
   const sec = SECOND[i.slot], clear = () => { if (st.eq[i.slot] === i.id) delete st.eq[i.slot]; if (sec && st.eq[sec] === i.id) delete st.eq[sec]; };
-  if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); }
+  if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); keepPending = true; }
   if (b.dataset.a === "on") { clear(); st.eq[i.slot] = i.id; }
   if (b.dataset.a === "on2" && sec) { clear(); st.eq[sec] = i.id; ev("second-spot-" + i.slot); }
   if (b.dataset.a === "move" && sec) { const was = place(i); clear(); st.eq[was === i.slot ? sec : i.slot] = i.id; }
@@ -508,12 +524,19 @@ function play(id) {
       $("gx").onclick = closeGame; $("gy").onclick = () => play(id);
       try {
         let doorOn = false; try { doorOn = !!localStorage.getItem("bunkerPub:" + handle); } catch (e) {}
-        if (CLOUD && CLOUD_ON && !offerShown && (!code || !doorOn)) {
-          offerShown = true; const o = document.createElement("div"); o.className = "offer";
-          o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p>Save your room to keep your coins on any phone. Then neighbours on your floor can visit it.</p><button class="btn go" id="ofY" type="button">Save to the cloud</button>`;
+        if (CLOUD && CLOUD_ON && ((!code && offerN < 3 && coins > 0) || (code && !doorOn && !offerShown))) {
+          offerN++; if (code) offerShown = true; const o = document.createElement("div"); o.className = "offer";
+          o.innerHTML = code ? `<p>Open your door? Neighbours on your floor can visit your room. View only, no chat.</p><button class="btn go" id="ofY" type="button">Open my door</button>` : `<p id="ofT">Save your room to keep your coins on any phone. Then neighbours on your floor can visit it. First save gets a free Registry tag.</p><button class="btn go" id="ofY" type="button">Save to the cloud</button>`;
           $("gmsg").appendChild(o);
+          if (!code) CLOUD.board("game", "week", id).then(bd => {
+            const t = $("ofT"); if (!t) return; const rows = bd.rows || [], above = rows.filter(x => x.v > coins).length, nm = gm.n;
+            t.textContent = !rows.length ? `Nobody is on this week's ${nm} board yet. Save your room and take #1. First save gets a free Registry tag.`
+              : above < 10 ? `${coins} would rank #${above + 1} on this week's ${nm} board. Save your room to enter it. First save gets a free Registry tag.`
+              : `This week's ${nm} top 10 starts at ${rows[Math.min(9, rows.length - 1)].v}. You scored ${coins}. Save your room to get on the board. First save gets a free Registry tag.`;
+            ev("offer-rank-shown");
+          }).catch(() => {});
           $("ofY").onclick = async () => { const bt = $("ofY"); bt.disabled = true; try {
-            if (!code) { if (!(await cloudSaveNow())) throw 0; bt.textContent = "Saved. Your code is in your room card."; ev("offer-save"); }
+            if (!code) { if (!(await cloudSaveNow())) throw 0; keepHide(); bt.textContent = "Saved. Your code is in your room card."; { const t = $("ofT"); if (t) t.textContent = "You're in. A free Registry tag is now on your locker."; } ev("offer-save"); }
             else { await CLOUD.pub(code, true); try { localStorage.setItem("bunkerPub:" + handle, "1"); } catch (e) {} renderCloud(); bt.textContent = "Open. Neighbours can visit."; ev("offer-open-door"); }
           } catch (e) { bt.textContent = "Try again later"; bt.disabled = false; } };
         }
