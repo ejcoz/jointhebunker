@@ -41,12 +41,37 @@ const restoreWith = async raw => {
   location.replace("/room/#h=" + encodeURIComponent(r.handle) + "&b=" + r.bed); location.reload();
 };
 const restoreMsg = e => e && e.status === 404 ? "No room found for that code." : (e && e.message && !e.status ? e.message : "Couldn't reach the bunker. Try again in a minute.");
+const openBoards = (k0, g0) => {
+  ev("board-open");
+  let kind = k0 || "coins", period = "week", game = g0 || GAMES[0].id;
+  const ov = document.createElement("div"); ov.className = "boardov"; document.body.append(ov); document.body.classList.add("gameopen");
+  const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
+  const draw2 = async () => {
+    const kinds = [["coins", "Coins"], ["floors", "Floors"], ...GAMES.map(g => ["g:" + g.id, g.n])], periods = [["today", "Today"], ["week", "This week"], ["all", "All time"]];
+    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns"><button class="mini go" data-vote="" id="bv" type="button">Vote</button><button class="mini" id="bx" type="button">Done</button></span></div>
+    <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
+    <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
+    <div id="bl"><p>Loading...</p></div>`;
+    $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
+    $("bv").addEventListener("click", () => { ov.remove(); });
+    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
+    try {
+      await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
+      if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
+      box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
+        ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
+        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
+    } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
+  };
+  draw2();
+};
 if (!handle || !L) {
   try { const ru = localStorage.getItem("bunkerRoomUrl"); if (ru && ru.includes("#h=")) { location.replace(ru); return; } } catch (e) {}
   document.body.classList.add("nodock");
   const PV = `<svg class="pv" viewBox="0 0 320 150" aria-hidden="true"><rect width="320" height="150" fill="#3f3c30"/><rect y="104" width="320" height="46" fill="#2b2820"/><rect x="0" y="102" width="320" height="4" fill="#121210"/><rect x="26" y="40" width="96" height="14" rx="3" fill="#6e6a56" stroke="#121210" stroke-width="2"/><rect x="26" y="74" width="96" height="30" rx="4" fill="#b8352b" stroke="#121210" stroke-width="2"/><rect x="26" y="66" width="30" height="12" rx="5" fill="#e9e3cf" stroke="#121210" stroke-width="2"/><rect x="30" y="40" width="4" height="64" fill="#121210"/><rect x="114" y="40" width="4" height="64" fill="#121210"/><rect x="150" y="26" width="64" height="44" fill="#1d2a3a" stroke="#121210" stroke-width="3"/><g fill="#ffc23a"><circle cx="164" cy="40" r="2"/><circle cx="186" cy="52" r="2"/><circle cx="200" cy="38" r="2.4"/><circle cx="174" cy="60" r="1.6"/></g><path d="M244 28 v22" stroke="#121210" stroke-width="2"/><path d="M230 52 h28 l-4 -14 h-20z" fill="#f2c230" stroke="#121210" stroke-width="2"/><ellipse cx="244" cy="112" rx="40" ry="6" fill="#ffc23a" opacity=".16"/><g transform="translate(250 96)"><ellipse cx="0" cy="6" rx="22" ry="10" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><circle cx="19" cy="0" r="9" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><path d="M13 -6 l2 -8 l6 6z M23 -8 l6 -6 l1 8z" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.2"/><path d="M-22 8 q-12 -2 -8 -12" stroke="#9a4e16" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`;
   app.innerHTML = `<div class="lock"><div class="k">JOIN THE BUNKER</div><h1>OPEN <b>YOUR ROOM</b></h1>${PV}<p class="pvc">Decorate it, get a pet, and climb the boards. Coins come from playing.</p><p>Type your Instagram username to move in.</p>
   <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form>
+  <p class="try"><button class="btn" id="seeBoards" type="button">See the leaderboards</button></p>
   <p class="try"><button class="btn" id="tryBtn" type="button">Try a quick game first</button><small>35 seconds. Any coins you earn go into your room.</small></p>
   <p class="fine">Can't find your name? Follow @jointhebunker and check back after the next Transmission.</p>
   <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p></div>`;
@@ -73,6 +98,8 @@ if (!handle || !L) {
       } });
   };
   $("tryBtn").onclick = guestPlay;
+  $("seeBoards").onclick = () => { ev("gate-boards-open"); openBoards(); };
+  try { if (sessionStorage.getItem("bunkerOpenBoards")) { sessionStorage.removeItem("bunkerOpenBoards"); if (CLOUD_ON) setTimeout(() => openBoards(), 200); } } catch (e) {}
   $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); };
   $("mute").onclick = () => { window.BK_MUTE = !window.BK_MUTE; $("mute").textContent = window.BK_MUTE ? "Sound off" : "Sound on"; };
   return;
@@ -449,30 +476,6 @@ const openVote = start => {
 };
 document.addEventListener("click", e => { const v = e.target.closest("[data-vote]"); if (v) { ev("vote-tap-" + (v.dataset.vote || "card")); openVote(v.dataset.vote); } });
 // ---------- leaderboards ----------
-const openBoards = (k0, g0) => {
-  ev("board-open");
-  let kind = k0 || "coins", period = "week", game = g0 || GAMES[0].id;
-  const ov = document.createElement("div"); ov.className = "boardov"; document.body.append(ov); document.body.classList.add("gameopen");
-  const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
-  const draw2 = async () => {
-    const kinds = [["coins", "Coins"], ["floors", "Floors"], ...GAMES.map(g => ["g:" + g.id, g.n])], periods = [["today", "Today"], ["week", "This week"], ["all", "All time"]];
-    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns"><button class="mini go" data-vote="" id="bv" type="button">Vote</button><button class="mini" id="bx" type="button">Done</button></span></div>
-    <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
-    <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
-    <div id="bl"><p>Loading...</p></div>`;
-    $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
-    $("bv").addEventListener("click", () => { ov.remove(); });
-    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
-    try {
-      await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
-      if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
-      box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
-        ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
-        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
-    } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
-  };
-  draw2();
-};
 // ---- Daily Shift: play all five games once a day for a bonus, with a streak (kept on this device) ----
 const SK = "bunkerShift:" + handle;
 const hDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Halifax" });
