@@ -30,6 +30,5 @@ Everything is on the `supply-line` branch and switched off. Nothing below has be
     - Remove the store password.
     - Post the Story.
 14. **Refunds.** A cancelled order is revoked automatically. For a refund without cancelling, revoke by hand in D1: `UPDATE supporters SET revoked=1 WHERE order_id='<Shopify order id>';`. A revoked number is never given to anyone else.
-15. **Optional.** In Shopify's order confirmation email, add: "Claim your Supply Line badge in your room at jointhebunker.com/room with this order number and your email."
 
 Tests: `node api/supply.test.mjs` for the server, and `python3 tools/supply_ui_test.py` for the page (needs Playwright).
