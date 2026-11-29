@@ -15,7 +15,7 @@ const supplyOn = (() => { try { const q = new URLSearchParams(location.search + 
 window.BK_CLOUD_PUBLIC = true; // cloud save + leaderboards on for everyone (28 Nov)
 window.BK_CLOUD = {
   hidden, ready, voter, supplyOn,
-  redeem: (code, order, email) => post("/supply/redeem", { code, order, email }),
+  redeem: (code, conf, email) => post("/supply/redeem", { code, conf, email }),
   supplyMe: code => j("/supply/me?code=" + encodeURIComponent(code)),
   ledger: () => j("/supply/ledger"),
   report: handle => post("/report", { handle, voter: voter() }),

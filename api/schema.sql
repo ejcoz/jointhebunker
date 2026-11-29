@@ -65,7 +65,8 @@ CREATE INDEX IF NOT EXISTS votes_cat ON votes(cat, choice);
 -- Paid Shopify orders arrive by webhook (orders/paid). Only a peppered hash of the checkout email is kept.
 CREATE TABLE IF NOT EXISTS supply_orders (
   order_id TEXT PRIMARY KEY,    -- Shopify order id (webhooks can repeat; INSERT OR IGNORE)
-  num TEXT NOT NULL,            -- order number digits, e.g. "1001" for #1001
+  num TEXT NOT NULL,            -- order number digits, e.g. "1001" for #1001 (for Ethan; not used to claim, it is guessable)
+  conf_h TEXT,                  -- sha256(pepper | confirmation number): the random code a buyer claims with
   email_h TEXT NOT NULL,        -- sha256(pepper | lowercased email)
   sup INTEGER NOT NULL DEFAULT 0,
   qm INTEGER NOT NULL DEFAULT 0,
@@ -74,7 +75,7 @@ CREATE TABLE IF NOT EXISTS supply_orders (
   cancelled INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS supply_orders_num ON supply_orders(num);
+CREATE INDEX IF NOT EXISTS supply_orders_conf ON supply_orders(conf_h);
 -- the Supply Ledger. num is permanent and never reused (AUTOINCREMENT). One row per player; upgrading keeps the number.
 CREATE TABLE IF NOT EXISTS supporters (
   num INTEGER PRIMARY KEY AUTOINCREMENT,

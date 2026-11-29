@@ -16,11 +16,11 @@ def api(route):
     if '/supply/me' in u: return j(state['me'])
     if '/supply/redeem' in u:
         b=json.loads(route.request.post_data or '{}'); state['body']=b
-        if b.get('order')!='1001': return j({'error':'no match'},404)
+        if b.get('conf')!='XPAV284CT': return j({'error':'no match'},404)
         return j(state['redeem'])
     if '/supply/ledger' in u: return j({'rows':[{'num':1,'tier':'qm','handle':'alice','bed':123},{'num':2,'tier':'sup','handle':'badname1','bed':45000},{'num':3,'tier':'sup','handle':'cara','bed':2}]})
     if '/board' in u: return j({'rows':[{'handle':'alice','bed':123,'v':900,'t':'qm'},{'handle':'bob','bed':45000,'v':500,'t':'sup'},{'handle':'cara','bed':2,'v':100,'t':None}]})
-    if '/visit' in u: return j({'handle':'alice','bed':123,'eq':{'corner':'corner-qm-desk','wallB':'wall-qm-ledger'},'coat':None,'likes':2,'tier':'qm','supNum':1})
+    if '/visit' in u: return j({'handle':'alice','bed':123,'eq':{'desk':'desk-qm','wallB':'wall-qm-ledger'},'coat':None,'likes':2,'tier':'qm','supNum':1})
     if '/save' in u: return j({'ok':True,'code':'BUNK-AAAA-BBBB-CCCC','earned':0})
     return j({'ok':True})
 with sync_playwright() as p:
@@ -37,9 +37,9 @@ with sync_playwright() as p:
     pg=page(); pg.goto('https://test.local/room/'); pg.evaluate("localStorage.setItem('bunkerCode:alice','BUNK-AAAA-BBBB-CCCC')")
     pg.goto('https://test.local/room/#h=alice&b=123&supply=1'); pg.wait_for_timeout(1500)
     print('flag on box:', pg.locator('#supply').count(), '|', pg.inner_text('#supply')[:80].replace('\n',' '))
-    pg.fill('#supOrd','#1002'); pg.fill('#supEm','a@b.co'); pg.click('#supForm button'); pg.wait_for_timeout(600)
+    pg.fill('#supOrd','WRONG123'); pg.fill('#supEm','a@b.co'); pg.click('#supForm button'); pg.wait_for_timeout(600)
     print('wrong order msg:', pg.inner_text('#supMsg'))
-    pg.fill('#supOrd','1001'); pg.click('#supForm button'); pg.wait_for_timeout(800)
+    pg.fill('#supOrd','xpav-284ct'); pg.click('#supForm button'); pg.wait_for_timeout(800)
     print('after redeem:', pg.inner_text('#supply').replace('\n',' ')[:120]); print('sent:', state['body'])
     svg=pg.inner_html('#room'); print('desk drawn:', 'Ledger open' in svg or '#854f0b' in svg, '| board #7:', '#7<' in svg)
     pg.locator('#supply').scroll_into_view_if_needed(); pg.screenshot(path='/tmp/sup_box.png')

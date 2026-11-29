@@ -14,32 +14,32 @@ const call = async (path, method='GET', body, headers={}) => { const r = await W
 const sign = raw => crypto.createHmac('sha256','shh').update(raw).digest('base64');
 let ok = 0, bad = 0; const eq = (a,b,m) => { if (JSON.stringify(a)===JSON.stringify(b)) ok++; else { bad++; console.log('FAIL', m, a, b); } };
 // two players
-const [, s1] = await call('/save','POST',JSON.stringify({ handle:'alice', bed:123, state:{ coins:0, own:[], eq:{ corner:'corner-qm-desk' }, best:{}, earned:0 } }));
+const [, s1] = await call('/save','POST',JSON.stringify({ handle:'alice', bed:123, state:{ coins:0, own:[], eq:{ desk:'desk-qm' }, best:{}, earned:0 } }));
 const [, s2] = await call('/save','POST',JSON.stringify({ handle:'bob', bed:45000, state:{ coins:0, own:[], eq:{}, best:{}, earned:0 } }));
 const A = s1.code, B = s2.code;
 // webhook: bad sig rejected
-const order = { id: 9001, name: '#1001', email: 'Buyer@Example.com', line_items: [{ product_id: 10480690692394, quantity: 1 }, { product_id: 999, quantity: 1 }] };
+const order = { id: 9001, name: '#1001', confirmation_number: 'XPAV284CT', email: 'Buyer@Example.com', line_items: [{ product_id: 10480690692394, quantity: 1 }, { product_id: 999, quantity: 1 }] };
 let raw = JSON.stringify(order);
 eq((await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':'nope' }))[0], 401, 'bad sig');
 eq((await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) }))[0], 200, 'good sig');
 eq((await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) }))[0], 200, 'dup');
 eq(db.prepare('SELECT COUNT(*) n, MAX(sup) s FROM supply_orders').get(), { n:1, s:1 }, 'dup ignored');
 // redeem wrong email
-eq((await call('/supply/redeem','POST',JSON.stringify({ code:A, order:'#1001', email:'x@y.com' })))[0], 404, 'wrong email');
+eq((await call('/supply/redeem','POST',JSON.stringify({ code:A, conf:'XPAV284CT', email:'x@y.com' })))[0], 404, 'wrong email');
 // redeem right (case-insensitive email, order with #)
-let [st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:A, order:'#1001', email:' buyer@example.com ' }));
+let [st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:A, conf:'xpav-284ct', email:' buyer@example.com ' }));
 eq([st, r.num, r.tier], [200, 1, 'sup'], 'redeem sup');
 // reuse by bob -> used
-eq((await call('/supply/redeem','POST',JSON.stringify({ code:B, order:'1001', email:'buyer@example.com' })))[0], 409, 'used');
+eq((await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'XPAV284CT', email:'buyer@example.com' })))[0], 409, 'used');
 // QM order for alice -> upgrade keeps num 1
-const o2 = { id: 9002, name: '#1002', email: 'buyer@example.com', line_items: [{ product_id: 10480691904810, quantity: 1 }] }; raw = JSON.stringify(o2);
+const o2 = { id: 9002, name: '#1002', confirmation_number: 'QM2CONF77', email: 'buyer@example.com', line_items: [{ product_id: 10480691904810, quantity: 1 }] }; raw = JSON.stringify(o2);
 await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
-[st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:A, order:'1002', email:'buyer@example.com' }));
+[st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:A, conf:'QM2CONF77', email:'buyer@example.com' }));
 eq([st, r.num, r.tier, r.upgraded], [200, 1, 'qm', true], 'upgrade');
 // bob gets a sup order -> num 2
-const o3 = { id: 9003, name: '#1003', email: 'b@b.co', line_items: [{ product_id: 10480690692394, quantity: 1 }] }; raw = JSON.stringify(o3);
+const o3 = { id: 9003, name: '#1003', confirmation_number: 'BOBCONF33', email: 'b@b.co', line_items: [{ product_id: 10480690692394, quantity: 1 }] }; raw = JSON.stringify(o3);
 await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
-[st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:B, order:'1003', email:'b@b.co' }));
+[st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'BOBCONF33', email:'b@b.co' }));
 eq([st, r.num], [200, 2], 'bob num 2');
 // me + ledger + board tier
 eq((await call('/supply/me?code='+A))[1], { num:1, tier:'qm' }, 'me');
@@ -47,20 +47,22 @@ eq((await call('/supply/ledger'))[1].rows.map(x=>[x.num,x.handle,x.tier]), [[1,'
 db.prepare("UPDATE daily SET gained=50").run();
 eq((await call('/board?kind=coins&period=all'))[1].rows.map(x=>[x.handle,x.t]).sort(), [['alice','qm'],['bob','sup']], 'board tier');
 // pub: alice (qm) keeps desk; bob's desk stripped
-db.prepare('UPDATE players SET updated=0').run(); await call('/save','POST',JSON.stringify({ code:B, handle:'bob', bed:45000, state:{ coins:0, own:[], eq:{ corner:'corner-qm-desk', rug:'rug-x' }, best:{}, earned:0 } }));
+db.prepare('UPDATE players SET updated=0').run(); await call('/save','POST',JSON.stringify({ code:B, handle:'bob', bed:45000, state:{ coins:0, own:[], eq:{ desk:'desk-qm', rug:'rug-x' }, best:{}, earned:0 } }));
 await call('/pub','POST',JSON.stringify({ code:A, on:true })); await call('/pub','POST',JSON.stringify({ code:B, on:true }));
-eq((await call('/visit?handle=alice'))[1].eq, { corner:'corner-qm-desk' }, 'qm keeps desk'); eq((await call('/visit?handle=alice'))[1].tier, 'qm', 'visit tier');
+eq((await call('/visit?handle=alice'))[1].eq, { desk:'desk-qm' }, 'qm keeps desk'); eq((await call('/visit?handle=alice'))[1].tier, 'qm', 'visit tier');
 eq((await call('/visit?handle=bob'))[1].eq, { rug:'rug-x' }, 'sup desk stripped');
 // cancel bob's order -> revoked, num 2 retired; new player gets 3
 const c = JSON.stringify({ id: 9003 }); await call('/shop/cancelled','POST',c,{ 'x-shopify-hmac-sha256':sign(c) });
 eq((await call('/supply/ledger'))[1].rows.map(x=>x.num), [1], 'revoked hidden');
 const [, s3] = await call('/save','POST',JSON.stringify({ handle:'cara', bed:2, state:{ coins:0, own:[], eq:{}, best:{}, earned:0 } }));
-const o4 = { id: 9004, name: '#1004', email: 'c@c.co', line_items: [{ product_id: 10480690692394, quantity: 1 }] }; raw = JSON.stringify(o4);
+const o4 = { id: 9004, name: '#1004', confirmation_number: 'CARACONF4', email: 'c@c.co', line_items: [{ product_id: 10480690692394, quantity: 1 }] }; raw = JSON.stringify(o4);
 await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
-eq((await call('/supply/redeem','POST',JSON.stringify({ code:s3.code, order:'1004', email:'c@c.co' })))[1].num, 3, 'num not reused');
+eq((await call('/supply/redeem','POST',JSON.stringify({ code:s3.code, conf:'CARACONF4', email:'c@c.co' })))[1].num, 3, 'num not reused');
+// order number alone is not enough
+eq((await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'1001', email:'buyer@example.com' })))[0], 400, 'order number rejected');
 // rate limit
-let last; for (let i=0;i<10;i++) last = (await call('/supply/redeem','POST',JSON.stringify({ code:B, order:'5555', email:'z@z.co' })))[0];
+let last; for (let i=0;i<10;i++) last = (await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'NOPENOPE1', email:'z@z.co' })))[0];
 eq(last, 429, 'rate limit');
 // no pepper -> closed
-eq((await W.fetch(new Request('https://x/supply/redeem',{method:'POST',body:JSON.stringify({code:A,order:'1',email:'a@b.co'})}), { ...env, SUPPLY_PEPPER: undefined })).status, 503, 'closed without secret');
+eq((await W.fetch(new Request('https://x/supply/redeem',{method:'POST',body:JSON.stringify({code:A,conf:'AAAAAAAA',email:'a@b.co'})}), { ...env, SUPPLY_PEPPER: undefined })).status, 503, 'closed without secret');
 console.log(`${ok} passed, ${bad} failed`);

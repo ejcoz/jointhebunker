@@ -12,7 +12,7 @@ const MIN_GAP_MS = 1500;
 const REPORT_HIDE = 3;
 // ---- Supply Line: Shopify product id -> tier. Paid room items only Quartermasters may show to visitors.
 const SUPPLY_PRODUCTS = { "10480690692394": "sup", "10480691904810": "qm" };
-const QM_ITEMS = ["corner-qm-desk", "wall-qm-ledger"];
+const QM_ITEMS = ["desk-qm", "wall-qm-ledger"];
 const REDEEM_TRIES = 8;         // redeem attempts per room per day          // distinct reporters before a name is masked everywhere        // min time between saves for one player
 
 const J = (o, s = 200, req) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...cors(req) } });
@@ -173,9 +173,10 @@ async function votes(req, env, url) {
 }
 
 // ---- Supply Line. Shopify calls /shop/paid (orders/paid) and /shop/cancelled (orders/cancelled), signed with SHOPIFY_SECRET.
-// A buyer redeems in their room with the order number from Shopify's own confirmation email plus their checkout email.
+// A buyer redeems in their room with the order's confirmation number (random, shown after checkout and added to the confirmation email) plus their checkout email. Order numbers are sequential, so they are never enough on their own.
 // Secrets (wrangler secret put): SHOPIFY_SECRET (webhook signing secret), SUPPLY_PEPPER (any long random string).
 const T = (t, s = 200) => new Response(t, { status: s });
+const cleanConf = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
 async function shopHook(req, env, kind) {
   const raw = await req.text();
   if (!env.SHOPIFY_SECRET || !env.SUPPLY_PEPPER || !(await hmacOk(raw, req.headers.get("x-shopify-hmac-sha256"), env.SHOPIFY_SECRET))) return T("unauthorized", 401);
@@ -190,20 +191,20 @@ async function shopHook(req, env, kind) {
   }
   let sup = 0, qm = 0;
   for (const li of o.line_items || []) { const t = SUPPLY_PRODUCTS[String(li.product_id)], q = Math.max(0, Math.min(20, li.quantity | 0)); if (t === "sup") sup += q; if (t === "qm") qm += q; }
-  const email = String(o.email || o.contact_email || (o.customer && o.customer.email) || "").trim().toLowerCase(), num = String(o.name || o.order_number || "").replace(/[^0-9]/g, "").slice(0, 12);
-  if ((!sup && !qm) || !email || !num) return T("ok");
-  await env.DB.prepare("INSERT OR IGNORE INTO supply_orders(order_id,num,email_h,sup,qm,created) VALUES(?,?,?,?,?,?)").bind(oid, num, await sha(env.SUPPLY_PEPPER + "|" + email), sup, qm, Date.now()).run();
+  const email = String(o.email || o.contact_email || (o.customer && o.customer.email) || "").trim().toLowerCase(), num = String(o.name || o.order_number || "").replace(/[^0-9]/g, "").slice(0, 12), conf = cleanConf(o.confirmation_number);
+  if ((!sup && !qm) || !email || !conf) return T("ok");
+  await env.DB.prepare("INSERT OR IGNORE INTO supply_orders(order_id,num,conf_h,email_h,sup,qm,created) VALUES(?,?,?,?,?,?,?)").bind(oid, num, await sha(env.SUPPLY_PEPPER + "|" + conf), await sha(env.SUPPLY_PEPPER + "|" + email), sup, qm, Date.now()).run();
   return T("ok");
 }
 async function redeem(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
-  const code = normCode(b.code), num = String(b.order || "").replace(/[^0-9]/g, "").slice(0, 12), email = String(b.email || "").trim().toLowerCase();
-  if (!code || !num || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return J({ error: "check" }, 400, req);
+  const code = normCode(b.code), conf = cleanConf(b.conf), email = String(b.email || "").trim().toLowerCase();
+  if (!code || conf.length < 6 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return J({ error: "check" }, 400, req);
   if (!env.SUPPLY_PEPPER) return J({ error: "closed" }, 503, req);
   const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
   const d = day(), tries = (await env.DB.prepare("INSERT INTO redeem_tries(player,day,n) VALUES(?,?,1) ON CONFLICT(player,day) DO UPDATE SET n=n+1 RETURNING n").bind(id, d).first()).n;
   if (tries > REDEEM_TRIES) return J({ error: "slow down" }, 429, req);
-  const ord = await env.DB.prepare("SELECT * FROM supply_orders WHERE num=? AND email_h=? AND cancelled=0").bind(num, await sha(env.SUPPLY_PEPPER + "|" + email)).first();
+  const ord = await env.DB.prepare("SELECT * FROM supply_orders WHERE conf_h=? AND email_h=? AND cancelled=0").bind(await sha(env.SUPPLY_PEPPER + "|" + conf), await sha(env.SUPPLY_PEPPER + "|" + email)).first();
   if (!ord) return J({ error: "no match" }, 404, req);
   const tier = ord.qm > ord.used_qm ? "qm" : ord.sup > ord.used_sup ? "sup" : null;
   if (!tier) return J({ error: "used" }, 409, req);

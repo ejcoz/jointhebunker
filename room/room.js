@@ -270,7 +270,7 @@ function draw() {
   { const i2 = worn("bedtop"); if (i2) a(`<g transform="translate(54 -70)">${i2.draw(o)}</g>`); }
   a(`<rect x="18" y="206" width="208" height="12" fill="#1b1a15"/>`);
   if (!it("locker")) a(`<rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/>`);
-  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); }
+  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); } it("desk");
   // pet
   const petAt = W.length;
   if (pet) {
@@ -411,27 +411,27 @@ renderCloud();
 function renderSupply() {
   const box = $("supply"); if (!box) return;
   const ledger = `<a class="mini" href="/ledger/">See the Supply Ledger</a>`;
-  const form = `<form id="supForm" class="supf"><input id="supOrd" inputmode="numeric" autocomplete="off" placeholder="Order number, like 1001" maxlength="14"><input id="supEm" type="email" autocomplete="email" placeholder="Email you used at checkout" maxlength="200"><button class="mini go" type="submit">Claim</button></form><p id="supMsg" class="supmsg"></p>`;
+  const form = `<form id="supForm" class="supf"><input id="supOrd" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Confirmation number, like XPAV284CT" maxlength="24"><input id="supEm" type="email" autocomplete="email" placeholder="Email you used at checkout" maxlength="200"><button class="mini go" type="submit">Claim</button></form><p id="supMsg" class="supmsg"></p>`;
   if (SUP) {
-    box.innerHTML = `<b>SUPPLY LINE ${supBadge(SUP.tier)}</b><p>You're ${TIER_N[SUP.tier]} <b>#${fmt(SUP.num)}</b> on the Supply Ledger. That number is yours for good.${SUP.tier === "qm" ? " Your desk and Ledger board are in your room." : ""}</p><div class="row">${ledger}${SUP.tier === "sup" ? `<button class="lnk" id="supMore" type="button">Upgraded to Quartermaster? Enter the order</button>` : ""}</div><div id="supMoreBox" hidden>${form}</div>`;
+    box.innerHTML = `<b>SUPPLY LINE ${supBadge(SUP.tier)}</b><p>You're ${TIER_N[SUP.tier]} <b>#${fmt(SUP.num)}</b> on the Supply Ledger. That number is yours for good.${SUP.tier === "qm" ? " Your desk and Ledger board are in your room." : ""}</p><div class="row">${ledger}${SUP.tier === "sup" ? `<button class="lnk" id="supMore" type="button">Upgraded to Quartermaster? Enter the new order</button>` : ""}</div><div id="supMoreBox" hidden>${form}</div>`;
     if ($("supMore")) $("supMore").onclick = () => { $("supMoreBox").hidden = false; $("supMore").remove(); bindSup(); };
   } else {
-    box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers get a crate badge and a numbered spot on the Supply Ledger. Quartermasters also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the order number from your confirmation email and the email you used at checkout.</p>${form}`;
+    box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers get a crate badge and a numbered spot on the Supply Ledger. Quartermasters also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the confirmation number from your order email (it's also on the thank-you page) and the email you used at checkout.</p>${form}`;
     $("supGet").onclick = () => ev("supply-get-tap"); bindSup();
   }
 }
 function bindSup() {
   const f = $("supForm"); if (!f) return;
   f.onsubmit = async e => {
-    e.preventDefault(); const m = $("supMsg"), ord = $("supOrd").value.replace(/[^0-9]/g, ""), em = $("supEm").value.trim();
-    if (!ord || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { m.textContent = "Enter the order number and the email you used at checkout."; return; }
+    e.preventDefault(); const m = $("supMsg"), ord = $("supOrd").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), em = $("supEm").value.trim();
+    if (ord.length < 6 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { m.textContent = "Enter the confirmation number and the email you used at checkout."; return; }
     m.textContent = "Checking the ledger..."; ev("supply-redeem-try");
     if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't log your room. Try again in a minute."; return; }
     try {
       const r = await CLOUD.redeem(code, ord, em), first = !SUP || SUP.tier !== "qm";
       setSup(r); applySupply(first && r.tier === "qm"); save(); draw(); renderSupply(); ev("supply-redeemed-" + r.tier);
     } catch (err) {
-      const msg = { "no match": "No order found with that number and email. Check both and try again.", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
+      const msg = { "no match": "No order found with that confirmation number and email. Check both and try again.", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
       m.textContent = msg || "Couldn't reach the bunker. Try again in a minute."; ev("supply-redeem-fail");
     }
   };

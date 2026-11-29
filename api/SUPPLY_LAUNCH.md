@@ -10,15 +10,16 @@ Everything is on the `supply-line` branch and switched off. Nothing below has be
    - `SUPPLY_PEPPER`: any long random string. Never change it after launch, or past orders can't be matched.
    - `SHOPIFY_SECRET`: the webhook signing secret from step 5.
 4. **Deploy** the branch's `api/worker.js`. Check that `https://bunker-api.ejcosmedia.workers.dev/supply/ledger` returns `{"rows":[]}`, and that the room still saves and the boards still load.
-5. **Shopify webhooks** (Settings > Notifications > Webhooks, JSON):
+5. **Order confirmation email (required).** Claiming uses the order's random confirmation number, not the order number, because order numbers count up (#1001, #1002) and can be guessed. Shopify always shows the confirmation number on the thank-you page. Also add it to Settings > Notifications > Order confirmation, with a line like: "Supply Line? Claim it in your room at jointhebunker.com/room with confirmation number {{ confirmation_number }} and this email." Check the variable name in Shopify's template editor preview before saving.
+5b. **Shopify webhooks** (Settings > Notifications > Webhooks, JSON):
    - Order payment → `https://bunker-api.ejcosmedia.workers.dev/shop/paid`
    - Order cancellation → `https://bunker-api.ejcosmedia.workers.dev/shop/cancelled`
    - Copy the signing secret shown there into `SHOPIFY_SECRET`. If Shopify no longer offers webhooks there, stop. The fallback (Flow or a custom app) uses a different secret.
 6. **Merge** `supply-line` into `main` with `BK_SUPPLY_PUBLIC = false` still set. Nothing shows to the public. `/ledger/` can be reached by its address but isn't linked anywhere and is hidden from search.
 7. **Set "Supply Line: Supplier" to Active.** Leave the store password on.
 8. **Test buy.** Ethan buys a Supplier pack through the password page.
-9. **Check the webhook arrived** before claiming. In D1, run `SELECT order_id,num,sup,qm FROM supply_orders;`. One row with `sup = 1` means it worked. If nothing is there, the problem is the webhook, not the claim.
-10. **Claim.** Open `jointhebunker.com/room/?supply=1` and enter the order number and checkout email. Check the badge in the room, the Ledger page and the boards.
+9. **Check the webhook arrived** before claiming. In D1, run `SELECT order_id,num,conf_h,sup,qm FROM supply_orders;`. One row with `sup = 1` and a `conf_h` value means it worked. If nothing is there, the problem is the webhook, not the claim. (A missing confirmation number in Shopify's payload would also show up here.)
+10. **Claim.** Open `jointhebunker.com/room/?supply=1` and enter the **confirmation number** (from the thank-you page or the email) and the checkout email. Check the badge in the room, the Ledger page and the boards.
 11. **Cancel the test order** in Shopify and check that the badge disappears.
 12. **Decide about number 1.** The test used Ledger #1, and numbers are never reused. Either:
     - (a) Keep #1 for yourself on purpose, or
