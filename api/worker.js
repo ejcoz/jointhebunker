@@ -1,6 +1,6 @@
 // Join the Bunker API: cloud save, recovery codes, leaderboards. Cloudflare Worker + D1 (binding DB).
 // No accounts, no emails, no free text. A recovery code is the only key; only its hash is stored.
-const ORIGINS = ["https://jointhebunker.com", "https://www.jointhebunker.com", "https://ejcoz.github.io", "http://localhost:8811"];
+const ORIGINS = ["https://jointhebunker.com", "https://www.jointhebunker.com", "http://jointhebunker.com", "http://www.jointhebunker.com", "https://ejcoz.github.io", "http://localhost:8811"];
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60,
   // leaderboard points (uncapped in play; these are only sanity ceilings). Coins stay capped above; the boards rank on points.
