@@ -272,7 +272,15 @@ function draw() {
   { const i2 = worn("bedtop"); if (i2) a(`<g transform="translate(54 -70)">${i2.draw(o)}</g>`); }
   a(`<rect x="18" y="206" width="208" height="12" fill="#1b1a15"/>`);
   if (!it("locker")) a(`<rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/>`);
-  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); } it("desk");
+  it("top");
+  // corners (29 Nov): the left one stands on the floor by the bunk's leg instead of floating at the very front. The gap right of the bunk, against the back wall, goes to
+  // the Quartermaster's desk if there is one, otherwise to the right-corner item. Whatever doesn't get the gap keeps the front-right spot. If the pet lives there
+  // (tank, cage or bird stand), nothing moves into the gap.
+  { const i1 = worn("corner"); if (i1) a(`<g transform="translate(2 -42)">${i1.draw(o)}</g>`); }
+  { const i2 = worn("corner2"), dk = worn("desk"), busy = pet && ["bird", "rodent", "snake", "lizard", "turtle"].includes(pet[0]);
+    const back = (x, s, ox, oy, svg) => `<g transform="translate(${x} 301) scale(${s}) translate(${-ox} ${-oy})">${svg}</g>`;
+    if (i2) a(!busy && !dk ? back(262, .92, 36, 374, i2.draw(o)) : `<g transform="translate(220 0)">${i2.draw(o)}</g>`);
+    if (dk) a(!busy ? back(263, .72, 246, 397, dk.draw(o)) : dk.draw(o)); }
   // pet
   const petAt = W.length;
   if (pet) {
