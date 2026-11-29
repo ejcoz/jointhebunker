@@ -41,6 +41,10 @@ const restoreWith = async raw => {
   location.replace("/room/#h=" + encodeURIComponent(r.handle) + "&b=" + r.bed); location.reload();
 };
 const restoreMsg = e => e && e.status === 404 ? "No room found for that code." : (e && e.message && !e.status ? e.message : "Couldn't reach the bunker. Try again in a minute.");
+// Supply Line flags and badge (defined here so the leaderboards work on the sign-in screen too)
+const SUPPLY_ON = !!(CLOUD && CLOUD.supplyOn);
+const TIER_N = { sup: "Supplier", qm: "Quartermaster" };
+const supBadge = t => t && TIER_N[t] ? `<span class="sbdg ${t}" title="${TIER_N[t]}">${t === "qm" ? "QM" : "SUP"}</span>` : "";
 const openBoards = (k0, g0) => {
   ev("board-open");
   let kind = k0 || "coins", period = "week", game = g0 || GAMES[0].id;
@@ -48,7 +52,7 @@ const openBoards = (k0, g0) => {
   const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
   const draw2 = async () => {
     const kinds = [["coins", "Coins"], ["floors", "Floors"], ...GAMES.map(g => ["g:" + g.id, g.n])], periods = [["today", "Today"], ["week", "This week"], ["all", "All time"]];
-    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns">${handle ? `<button class="mini go" data-vote="" id="bv" type="button">Vote</button>` : ""}<button class="mini" id="bx" type="button">Done</button></span></div>
+    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns">${SUPPLY_ON ? `<a class="mini" href="/ledger/" id="bled">Supply Ledger</a>` : ""}${handle ? `<button class="mini go" data-vote="" id="bv" type="button">Vote</button>` : ""}<button class="mini" id="bx" type="button">Done</button></span></div>
     <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
     <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
     <div id="bl"><p>Loading...</p></div>`;
@@ -119,8 +123,6 @@ try {
 try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 // ---------- Supply Line: supporter tier for this room (the server decides; this is only a cached copy) ----------
-const SUPPLY_ON = !!(CLOUD && CLOUD.supplyOn);
-const TIER_N = { sup: "Supplier", qm: "Quartermaster" };
 const STORE_URL = "https://qt2k7p-py.myshopify.com/collections/all";
 let SUP = null; try { SUP = JSON.parse(localStorage.getItem("bunkerSupply:" + handle) || "null"); } catch (e) {}
 let supNum = SUP ? SUP.num : null;
@@ -131,7 +133,7 @@ function applySupply(equip) {
 }
 const setSup = r => { SUP = r && r.tier ? { num: r.num, tier: r.tier } : null; supNum = SUP ? SUP.num : null; try { SUP ? localStorage.setItem("bunkerSupply:" + handle, JSON.stringify(SUP)) : localStorage.removeItem("bunkerSupply:" + handle); } catch (e) {} };
 if (!VISIT) applySupply(false);
-const supBadge = t => t && TIER_N[t] ? `<span class="sbdg ${t}" title="${TIER_N[t]}">${t === "qm" ? "QM" : "SUP"}</span>` : "";
+
 let syncT = 0;
 const cloudSync = () => { if (!code || !CLOUD) return; clearTimeout(syncT); syncT = setTimeout(() => CLOUD.save(code, handle, bed, st).catch(() => {}), 4000); };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} cloudSync(); };
