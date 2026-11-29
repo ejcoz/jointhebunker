@@ -61,7 +61,7 @@ const openBoards = (k0, g0) => {
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
-        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
+        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : `<i class="rep" aria-hidden="true" style="visibility:hidden;font-style:normal">⚑</i>`}</li>` /* same-width spacer so scores line up on your own row and hidden names */).join("")}</ol>`;
     } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
   };
   draw2();
