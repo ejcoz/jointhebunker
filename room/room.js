@@ -28,6 +28,7 @@ window.addEventListener("hashchange", () => location.reload());
 const app = $("app");
 // ---------- cloud save: a recovery code is the only key (no accounts) ----------
 const CLOUD = window.BK_CLOUD;
+const GUEST_CAP = 300; // most coins a guest can bank before moving in (added once, to a brand-new room)
 // preview switch: the cloud boxes only show with &cloud=1 in the link (remembered on this device) until we turn them on for everyone
 const CLOUD_ON = (() => { try { if (qs.get("cloud") === "1") localStorage.setItem("bunkerCloud", "1"); if (qs.get("cloud") === "0") localStorage.removeItem("bunkerCloud"); return !!localStorage.getItem("bunkerCloud") || window.BK_CLOUD_PUBLIC === true; } catch (e) { return window.BK_CLOUD_PUBLIC === true; } })();
 const normCode = c => { const t = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^BUNK/, ""); return t.length === 12 ? "BUNK-" + t.slice(0, 4) + "-" + t.slice(4, 8) + "-" + t.slice(8) : ""; };
@@ -69,10 +70,16 @@ if (!handle || !L) {
   try { const ru = localStorage.getItem("bunkerRoomUrl"); if (ru && ru.includes("#h=")) { location.replace(ru); return; } } catch (e) {}
   document.body.classList.add("nodock");
   const PV = `<svg class="pv" viewBox="0 0 320 150" aria-hidden="true"><rect width="320" height="150" fill="#3f3c30"/><rect y="104" width="320" height="46" fill="#2b2820"/><rect x="0" y="102" width="320" height="4" fill="#121210"/><rect x="26" y="40" width="96" height="14" rx="3" fill="#6e6a56" stroke="#121210" stroke-width="2"/><rect x="26" y="74" width="96" height="30" rx="4" fill="#b8352b" stroke="#121210" stroke-width="2"/><rect x="26" y="66" width="30" height="12" rx="5" fill="#e9e3cf" stroke="#121210" stroke-width="2"/><rect x="30" y="40" width="4" height="64" fill="#121210"/><rect x="114" y="40" width="4" height="64" fill="#121210"/><rect x="150" y="26" width="64" height="44" fill="#1d2a3a" stroke="#121210" stroke-width="3"/><g fill="#ffc23a"><circle cx="164" cy="40" r="2"/><circle cx="186" cy="52" r="2"/><circle cx="200" cy="38" r="2.4"/><circle cx="174" cy="60" r="1.6"/></g><path d="M244 28 v22" stroke="#121210" stroke-width="2"/><path d="M230 52 h28 l-4 -14 h-20z" fill="#f2c230" stroke="#121210" stroke-width="2"/><ellipse cx="244" cy="112" rx="40" ry="6" fill="#ffc23a" opacity=".16"/><g transform="translate(250 96)"><ellipse cx="0" cy="6" rx="22" ry="10" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><circle cx="19" cy="0" r="9" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><path d="M13 -6 l2 -8 l6 6z M23 -8 l6 -6 l1 8z" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.2"/><path d="M-22 8 q-12 -2 -8 -12" stroke="#9a4e16" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`;
-  app.innerHTML = `<div class="lock"><div class="k">JOIN THE BUNKER</div><h1>OPEN <b>YOUR ROOM</b></h1>${PV}<p class="pvc">Decorate it, get a pet, and climb the boards. Coins come from playing.</p><p>Type your Instagram username to move in.</p>
-  <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form>
+  // No room on this device: open straight onto the games (Ethan, 29 Nov: games first, no gate). Coins bank on this device; the end-of-game prompt moves people in.
+  const gbest = (() => { try { return JSON.parse(localStorage.getItem("bunkerGuestBest")) || {}; } catch (e) { return {}; } })();
+  const gbank = () => { try { return parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; } catch (e) { return 0; } };
+  const gcards = () => GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${gbest[g.id] ? "Best: " + gbest[g.id] + " coins" : "Not played yet"}</em></button>`).join("");
+  app.innerHTML = `<div class="lock arcade"><div class="k">JOIN THE BUNKER</div><h1>PLAY <b>&amp; EARN COINS</b></h1><p class="pvc">Tap a game. Coins you earn go into your room when you move in.</p>
+  <p class="gbank" id="gbank"${gbank() ? "" : " hidden"}>Coins waiting for your room: <b id="gbankN">${gbank()}</b></p>
+  <div id="ggrid" class="games">${gcards()}</div>
+  <div class="movein"><p>Have a bed? Type your Instagram username to open your room.</p>
+  <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form></div>
   <p class="try"><button class="btn" id="seeBoards" type="button">See the leaderboards</button></p>
-  <p class="try"><button class="btn" id="tryBtn" type="button">Try a quick game first</button><small>35 seconds. Any coins you earn go into your room.</small></p>
   <p class="fine">Can't find your name? Follow @jointhebunker and check back after the next Transmission.</p>
   <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p></div>`;
   ev("room-gate-view");
@@ -82,27 +89,33 @@ if (!handle || !L) {
   // guest game: one free run of Patch the Pipes before typing a username. Coins are held on this device and added to the room on its first open.
   let gStop = null;
   const guestEnd = () => { if (gStop) { gStop(); gStop = null; } $("game").classList.remove("on"); document.body.classList.remove("gameopen"); };
-  const guestPlay = () => {
-    const gm = GAMES.find(g => g.id === "pipes"); if (!gm) return; const GE = $("game");
+  let gLast = "pipes";
+  const guestPlay = id => {
+    if (typeof id !== "string") id = gLast; gLast = id;
+    const gm = GAMES.find(g => g.id === id); if (!gm) return; const GE = $("game");
     GE.classList.remove("done"); GE.classList.add("on"); document.body.classList.add("gameopen");
     $("gname").textContent = gm.n.toUpperCase(); $("gmsg").innerHTML = `<span class="gd">${gm.d}</span>`; $("gflood").style.width = "0";
     const svg = $("gsvg"); svg.onpointerdown = svg.onpointermove = null; svg.innerHTML = ""; const gl = $("glive"); gl.className = "glive"; gl.textContent = "COINS 0";
-    ev("guest-game-start");
+    ev("guest-game-start"); ev("guest-" + id + "-start");
     gStop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%", live: n => { gl.textContent = "COINS " + Math.max(0, Math.round(n)); },
       end: (coins, line) => {
         coins = Math.min(60, Math.max(0, Math.round(coins))); gl.textContent = ""; GE.classList.add("done"); gStop = null;
-        try { const prev = parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; if (coins > prev) localStorage.setItem("bunkerGuest", String(coins)); } catch (e) {}
-        ev("guest-game-done");
-        $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline">Type your @ to move in. Your coins are waiting.</div><div class="row"><button class="btn go" id="ggc" type="button">Claim my room</button><button class="btn" id="gga" type="button">Again</button></div>`;
-        $("ggc").onclick = () => { ev("guest-claim-tap"); guestEnd(); $("gu").focus(); }; $("gga").onclick = guestPlay;
+        let bank = gbank();
+        try { bank = Math.min(GUEST_CAP, bank + coins); localStorage.setItem("bunkerGuest", String(bank)); if (coins > (gbest[id] || 0)) { gbest[id] = coins; localStorage.setItem("bunkerGuestBest", JSON.stringify(gbest)); } } catch (e) {}
+        ev("guest-game-done"); ev("guest-" + id + "-done");
+        $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline">${bank} coins waiting. Move in to keep them, decorate your room and get on the leaderboards.</div><form class="goform" id="ggf"><span>@</span><input id="ggu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Move in</button></form><div class="row"><button class="btn" id="gga" type="button">Play again</button><button class="btn" id="ggm" type="button">More games</button></div>`;
+        $("ggf").onsubmit = e => { e.preventDefault(); const u = $("ggu").value.trim().replace(/^@+/, ""); if (u) { ev("guest-claim-go"); location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; } };
+        $("gga").onclick = () => guestPlay(id); $("ggm").onclick = () => { guestEnd(); redraw(); };
       } });
   };
-  $("tryBtn").onclick = guestPlay;
-  window.BK_OPENPLAY = () => { ev("gate-play-tab"); guestPlay(); }; // Play tab on the gate: same-page link never reloads, so start the guest game here
+  try { const tp = document.querySelector('.tabs [data-t="play"]'), tr = document.querySelector('.tabs [data-t="room"]'); if (tp && tr) { tp.classList.add("on"); tr.classList.remove("on"); tr.removeAttribute("aria-current"); } } catch (e) {}
+  const redraw = () => { $("ggrid").innerHTML = gcards(); const b = gbank(); $("gbank").hidden = !b; $("gbankN").textContent = b; };
+  $("ggrid").onclick = e => { const b = e.target.closest("[data-g]"); if (b) guestPlay(b.dataset.g); };
+  window.BK_OPENPLAY = () => { ev("gate-play-tab"); try { $("ggrid").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }; // Play tab here: the games are already on screen
   window.BK_OPENBOARDS = () => { if (!document.querySelector(".boardov")) openBoards(); };
   $("seeBoards").onclick = () => { ev("gate-boards-open"); openBoards(); };
   try { if (sessionStorage.getItem("bunkerOpenBoards")) { sessionStorage.removeItem("bunkerOpenBoards"); if (CLOUD_ON) setTimeout(() => openBoards(), 200); } } catch (e) {}
-  $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); };
+  $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); redraw(); };
   $("mute").onclick = () => { window.BK_MUTE = !window.BK_MUTE; $("mute").textContent = window.BK_MUTE ? "Sound off" : "Sound on"; };
   return;
 }
@@ -117,7 +130,7 @@ try {
     st.eq = s.eq || {}; if (s.on) for (const x of s.on) { const id = MIG[x] || x; if (BY[id]) st.eq[BY[id].slot] = id; }
   }
 } catch (e) {}
-try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
+try { const gc = Math.min(GUEST_CAP, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 let syncT = 0;
 const cloudSync = () => { if (!code || !CLOUD) return; clearTimeout(syncT); syncT = setTimeout(() => CLOUD.save(code, handle, bed, st).catch(() => {}), 4000); };
