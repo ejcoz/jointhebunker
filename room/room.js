@@ -270,7 +270,12 @@ function draw() {
   { const i2 = worn("bedtop"); if (i2) a(`<g transform="translate(54 -70)">${i2.draw(o)}</g>`); }
   a(`<rect x="18" y="206" width="208" height="12" fill="#1b1a15"/>`);
   if (!it("locker")) a(`<rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/>`);
-  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); }
+  it("top");
+  // corners (29 Nov): the left one stands on the floor by the bunk's leg instead of floating at the very front; the right one stands against the back wall in the gap right of the bunk,
+  // unless the pet already lives there (tank, cage or bird stand), then it keeps the front-right spot.
+  { const i1 = worn("corner"); if (i1) a(`<g transform="translate(2 -42)">${i1.draw(o)}</g>`); }
+  { const i2 = worn("corner2"), busy = pet && ["bird", "rodent", "snake", "lizard", "turtle"].includes(pet[0]);
+    if (i2) a(busy ? `<g transform="translate(220 0)">${i2.draw(o)}</g>` : `<g transform="translate(262 301) scale(.92) translate(-36 -374)">${i2.draw(o)}</g>`); }
   // pet
   const petAt = W.length;
   if (pet) {
