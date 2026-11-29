@@ -318,6 +318,8 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
 
 <script>
 {
+  let timers = [], cur = null;
+  const STAGES = ["silo", "floor", "door", "live", "hall", "front"];
   const LEVELS = [
     { id: "B1", name: "Entry and decontamination", lo: 1, hi: 10000, where: "Near the decontamination showers. You'll be the first to hear the door." },
     { id: "B2", name: "Command and medical", lo: 10001, hi: 20000, where: "By the radio room. Some nights it picks up something." },
@@ -769,9 +771,7 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
     d += `<rect x="72" y="358" width="156" height="3" fill="${lamp}" opacity=".9"/><rect x="40" y="361" width="220" height="16" fill="${lamp}" opacity=".12"/>`;
     return d;
   }
-  let timers = [], cur = null;
   const live = $("live"), hall = $("hall"), front = $("front"), blk = $("blk");
-  const STAGES = ["silo", "floor", "door", "live", "hall", "front"];
   let occ = null;                                    // bed -> handle, built on first use
   function occupants() {
     if (occ) return occ; occ = new Map();
