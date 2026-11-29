@@ -22,6 +22,6 @@ window.BK_CLOUD = {
   score: (code, game, score, secs) => post("/score", { code, game, score, secs }),
   vote: (code, cat, choice) => post("/vote", { code, cat, choice }),
   votes: code => j("/votes" + (code ? "?code=" + encodeURIComponent(code) : "")),
-  board: (kind, period, game) => j("/board?kind=" + kind + "&period=" + period + (game ? "&game=" + game : "")),
+  board: (kind, period, game) => { const q = "/board?kind=" + kind + "&period=" + period + (game ? "&game=" + game : ""); return j(q).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => j(q))); }, // one retry: phones on weak signal often drop the first try
 };
 })();
