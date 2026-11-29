@@ -44,13 +44,37 @@ const restoreMsg = e => e && e.status === 404 ? "No room found for that code." :
 if (!handle || !L) {
   try { const ru = localStorage.getItem("bunkerRoomUrl"); if (ru && ru.includes("#h=")) { location.replace(ru); return; } } catch (e) {}
   document.body.classList.add("nodock");
-  app.innerHTML = `<div class="lock"><div class="k">JOIN THE BUNKER</div><h1>OPEN <b>YOUR ROOM</b></h1><p>Type your Instagram username. We'll find your bed and take you inside.</p>
+  const PV = `<svg class="pv" viewBox="0 0 320 150" aria-hidden="true"><rect width="320" height="150" fill="#3f3c30"/><rect y="104" width="320" height="46" fill="#2b2820"/><rect x="0" y="102" width="320" height="4" fill="#121210"/><rect x="26" y="40" width="96" height="14" rx="3" fill="#6e6a56" stroke="#121210" stroke-width="2"/><rect x="26" y="74" width="96" height="30" rx="4" fill="#b8352b" stroke="#121210" stroke-width="2"/><rect x="26" y="66" width="30" height="12" rx="5" fill="#e9e3cf" stroke="#121210" stroke-width="2"/><rect x="30" y="40" width="4" height="64" fill="#121210"/><rect x="114" y="40" width="4" height="64" fill="#121210"/><rect x="150" y="26" width="64" height="44" fill="#1d2a3a" stroke="#121210" stroke-width="3"/><g fill="#ffc23a"><circle cx="164" cy="40" r="2"/><circle cx="186" cy="52" r="2"/><circle cx="200" cy="38" r="2.4"/><circle cx="174" cy="60" r="1.6"/></g><path d="M244 28 v22" stroke="#121210" stroke-width="2"/><path d="M230 52 h28 l-4 -14 h-20z" fill="#f2c230" stroke="#121210" stroke-width="2"/><ellipse cx="244" cy="112" rx="40" ry="6" fill="#ffc23a" opacity=".16"/><g transform="translate(250 96)"><ellipse cx="0" cy="6" rx="22" ry="10" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><circle cx="19" cy="0" r="9" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><path d="M13 -6 l2 -8 l6 6z M23 -8 l6 -6 l1 8z" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.2"/><path d="M-22 8 q-12 -2 -8 -12" stroke="#9a4e16" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`;
+  app.innerHTML = `<div class="lock"><div class="k">JOIN THE BUNKER</div><h1>OPEN <b>YOUR ROOM</b></h1>${PV}<p class="pvc">Decorate it, get a pet, and climb the boards. Coins come from playing.</p><p>Type your Instagram username to move in.</p>
   <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form>
-  <p class="fine">Not on the manifest yet? Follow @jointhebunker. Doors unlock after every Transmission.</p>
+  <p class="try"><button class="btn" id="tryBtn" type="button">Try a quick game first</button><small>35 seconds. Any coins you earn go into your room.</small></p>
+  <p class="fine">Can't find your name? Follow @jointhebunker and check back after the next Transmission.</p>
   <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p></div>`;
+  ev("room-gate-view");
   $("rcLink").onclick = e => { e.preventDefault(); $("rcForm").hidden = false; $("rcIn").focus(); };
   $("rcForm").onsubmit = async e => { e.preventDefault(); $("rcMsg").textContent = "Looking..."; try { await restoreWith($("rcIn").value); } catch (err) { $("rcMsg").textContent = restoreMsg(err); } };
-  $("go").onsubmit = e => { e.preventDefault(); const u = $("gu").value.trim().replace(/^@+/, ""); if (u) location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; };
+  $("go").onsubmit = e => { e.preventDefault(); const u = $("gu").value.trim().replace(/^@+/, ""); if (u) { ev("room-gate-go"); location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; } };
+  // guest game: one free run of Patch the Pipes before typing a username. Coins are held on this device and added to the room on its first open.
+  let gStop = null;
+  const guestEnd = () => { if (gStop) { gStop(); gStop = null; } $("game").classList.remove("on"); document.body.classList.remove("gameopen"); };
+  const guestPlay = () => {
+    const gm = GAMES.find(g => g.id === "pipes"); if (!gm) return; const GE = $("game");
+    GE.classList.remove("done"); GE.classList.add("on"); document.body.classList.add("gameopen");
+    $("gname").textContent = gm.n.toUpperCase(); $("gmsg").innerHTML = `<span class="gd">${gm.d}</span>`; $("gflood").style.width = "0";
+    const svg = $("gsvg"); svg.onpointerdown = svg.onpointermove = null; svg.innerHTML = ""; const gl = $("glive"); gl.className = "glive"; gl.textContent = "COINS 0";
+    ev("guest-game-start");
+    gStop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%", live: n => { gl.textContent = "COINS " + Math.max(0, Math.round(n)); },
+      end: (coins, line) => {
+        coins = Math.min(60, Math.max(0, Math.round(coins))); gl.textContent = ""; GE.classList.add("done"); gStop = null;
+        try { const prev = parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; if (coins > prev) localStorage.setItem("bunkerGuest", String(coins)); } catch (e) {}
+        ev("guest-game-done");
+        $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline">Type your @ to move in. Your coins are waiting.</div><div class="row"><button class="btn go" id="ggc" type="button">Claim my room</button><button class="btn" id="gga" type="button">Again</button></div>`;
+        $("ggc").onclick = () => { ev("guest-claim-tap"); guestEnd(); $("gu").focus(); }; $("gga").onclick = guestPlay;
+      } });
+  };
+  $("tryBtn").onclick = guestPlay;
+  $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); };
+  $("mute").onclick = () => { window.BK_MUTE = !window.BK_MUTE; $("mute").textContent = window.BK_MUTE ? "Sound off" : "Sound on"; };
   return;
 }
 const KEY = "bunkerRoom:" + handle;
@@ -64,6 +88,7 @@ try {
     st.eq = s.eq || {}; if (s.on) for (const x of s.on) { const id = MIG[x] || x; if (BY[id]) st.eq[BY[id].slot] = id; }
   }
 } catch (e) {}
+try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 let syncT = 0;
 const cloudSync = () => { if (!code || !CLOUD) return; clearTimeout(syncT); syncT = setTimeout(() => CLOUD.save(code, handle, bed, st).catch(() => {}), 4000); };
