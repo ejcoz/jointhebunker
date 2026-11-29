@@ -123,7 +123,7 @@ try {
 try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 // ---------- Supply Line: supporter tier for this room (the server decides; this is only a cached copy) ----------
-const STORE_URL = "https://qt2k7p-py.myshopify.com/collections/all";
+const STORE_URL = "https://shop.jointhebunker.com/collections/all";
 let SUP = null; try { SUP = JSON.parse(localStorage.getItem("bunkerSupply:" + handle) || "null"); } catch (e) {}
 let supNum = SUP ? SUP.num : null;
 const QM_IDS = ITEMS.filter(i => i.paid === "qm").map(i => i.id);
