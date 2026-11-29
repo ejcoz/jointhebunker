@@ -1059,7 +1059,7 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
     document.head.appendChild(sc);
   }
   const QP = new URLSearchParams(location.search);
-  if (QP.get("u")) { try { history.replaceState(null, "", "/") } catch {} show(QP.get("u"), false); }
+  if (QP.get("u")) { try { history.replaceState(null, "", "/") } catch {} show(QP.get("u"), GO_ROOM); } // the room gate sends "&go=room" for the visitor's own name; a plain ?u= (Just moved in) is someone else
   else try { const saved = localStorage.getItem("bunkerHandle"); if (saved) { $("handle").value = saved; show(saved) } } catch {}
 }
 </script>
