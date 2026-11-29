@@ -571,7 +571,7 @@ const sheet = $("cat");
 let cat = "all", sel = null;
 function thumb(i) {
   const [x, y, w, hh] = SLOTS[i.slot].box;
-  let inner = i.draw({ lvl });
+  let inner = i.draw({ lvl, supNum });
   if (i.slot === "petbed") inner = cushion(i, 180, 336, 44, 12);
   if (i.slot === "pethat") inner = crown(170, 180);
   return `<svg viewBox="${x} ${y} ${w} ${hh}" preserveAspectRatio="xMidYMid meet"><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="#4b4838"/>${inner}</svg>`;
