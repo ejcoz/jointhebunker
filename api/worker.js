@@ -116,11 +116,11 @@ async function pub(req, env) {
 }
 async function visit(req, env, url) {
   const h = cleanHandle(url.searchParams.get("handle"));
-  const r = h && await env.DB.prepare("SELECT pub.handle,pub.bed,pub.eq,pub.coat,su.tier t FROM pub LEFT JOIN supporters su ON su.player=pub.player AND su.revoked=0 WHERE pub.handle=?").bind(h).first();
+  const r = h && await env.DB.prepare("SELECT pub.handle,pub.bed,pub.eq,pub.coat,su.tier t,su.num sn FROM pub LEFT JOIN supporters su ON su.player=pub.player AND su.revoked=0 WHERE pub.handle=?").bind(h).first();
   if (!r) return J({ error: "closed" }, 404, req);
   if ((await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE handle=?").bind(h).first()).n >= REPORT_HIDE) return J({ error: "closed" }, 404, req);
   const likes = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n;
-  return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes, tier: r.t || null }, 200, req);
+  return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes, tier: r.t || null, supNum: r.t ? r.sn : null }, 200, req);
 }
 async function pubs(req, env, url) {
   const hs = [...new Set(String(url.searchParams.get("handles") || "").split(",").map(cleanHandle).filter(Boolean))].slice(0, 12);

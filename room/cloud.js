@@ -9,9 +9,15 @@ const j = async (path, opt) => { const r = await fetch(API + path, opt); const b
 const post = (path, body) => j(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const ready = Promise.resolve().then(() => fetch(API + "/hidden")).then(r => r.json()).then(b => { (b.hidden || []).forEach(x => reported.add(x)); }).catch(() => {});
 const voter = () => { try { let v = localStorage.getItem("bunkerVoter") || ""; if (!/^[A-Za-z0-9]{8,40}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); localStorage.setItem("bunkerVoter", v); } return v; } catch (e) { return ""; } };
+// Supply Line (supporter tags): off for everyone until launch. Preview on one device with ?supply=1 (?supply=0 turns it off).
+window.BK_SUPPLY_PUBLIC = false;
+const supplyOn = (() => { try { const q = new URLSearchParams(location.search + "&" + location.hash.slice(1)); if (q.get("supply") === "1") localStorage.setItem("bunkerSupplyPreview", "1"); if (q.get("supply") === "0") localStorage.removeItem("bunkerSupplyPreview"); return !!localStorage.getItem("bunkerSupplyPreview") || window.BK_SUPPLY_PUBLIC === true; } catch (e) { return false; } })();
 window.BK_CLOUD_PUBLIC = true; // cloud save + leaderboards on for everyone (28 Nov)
 window.BK_CLOUD = {
-  hidden, ready, voter,
+  hidden, ready, voter, supplyOn,
+  redeem: (code, order, email) => post("/supply/redeem", { code, order, email }),
+  supplyMe: code => j("/supply/me?code=" + encodeURIComponent(code)),
+  ledger: () => j("/supply/ledger"),
   report: handle => post("/report", { handle, voter: voter() }),
   save: (code, handle, bed, state) => post("/save", { code, handle, bed, state }),
   load: code => j("/load?code=" + encodeURIComponent(code)),

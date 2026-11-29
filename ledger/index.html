@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Supply Ledger · Join the Bunker</title>
+<meta name="description" content="Everyone who keeps the bunker stocked, numbered for good.">
+<meta property="og:title" content="The Supply Ledger · Join the Bunker">
+<meta property="og:description" content="Everyone who keeps the bunker stocked, numbered for good.">
+<meta property="og:url" content="https://jointhebunker.com/ledger/">
+<meta name="theme-color" content="#140e0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Fredoka:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a memorial plaque in a bunker. Quiet, proud.
+   IDEA: the concrete wall by the blast door, 1,000 names stencilled on it.
+   PICTURE: the wall itself, with a search that lights up your name in gold.
+   COLOUR and TYPE: rust smog, concrete, hazard yellow, gold for you. Anton numbers and title, Inter names.
+   LAYOUT: nav, title, search, the wall grid, footer. */
+:root{color-scheme:dark;--ink:#efe8d4;--muted:#b3aa90;--hz:#f2c230;--gold:#ffc23a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(180deg,#140e0a 0%,#3a2312 60%,#5a3417 100%) fixed;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:1180px;margin:0 auto;padding:clamp(24px,4vw,52px) max(4vw,14px) 56px}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #4a3a22;color:var(--ink);text-decoration:none;font:600 15px Fredoka,sans-serif;background:rgba(20,14,9,.7)}
+nav a.cur{background:var(--hz);color:#15100a;border-color:var(--hz)}
+.stripes{height:10px;background:repeating-linear-gradient(-45deg,var(--hz) 0 12px,#15100a 12px 24px);border-radius:2px;margin-bottom:20px}
+h1{font:400 clamp(40px,8vw,64px)/1.02 Anton,Impact,sans-serif;margin:0;text-wrap:balance}
+.lede{color:var(--muted);margin:10px 0 0;max-width:52ch}
+.find{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 14px}
+.at{position:relative;flex:1 1 240px;max-width:420px}
+.at span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:18px}
+input{width:100%;font:500 17px Inter,sans-serif;color:var(--ink);background:#0d0906;border:2px solid #4a3a22;border-radius:10px;padding:12px 14px 12px 34px;min-height:50px}
+input:focus{outline:none;border-color:var(--hz)}
+.msg{color:var(--muted);font-size:15px}
+.msg b{color:var(--gold)}
+.wall{position:relative;border-radius:12px;padding:clamp(14px,2.5vw,28px);background:radial-gradient(ellipse at 30% 20%,#b9b49c 0,transparent 60%),radial-gradient(ellipse at 80% 90%,#8b8670 0,transparent 55%),linear-gradient(180deg,#9c977f,#7c7865);box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 14px 40px rgba(0,0,0,.5)}
+.wall::before{content:"";position:absolute;inset:0;border-radius:12px;background:repeating-linear-gradient(0deg,transparent 0 119px,rgba(0,0,0,.12) 119px 121px),repeating-linear-gradient(90deg,transparent 0 239px,rgba(0,0,0,.1) 239px 241px);pointer-events:none}
+.plaque{position:relative;text-align:center;margin-bottom:14px;color:#2a2416;font:400 clamp(20px,4vw,30px) Anton,sans-serif;letter-spacing:.08em}
+.plaque small{display:block;font:600 12px Inter,sans-serif;letter-spacing:.2em;color:#4a4330}
+ol{position:relative;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 14px}
+li{display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-radius:4px;font:600 13.5px Inter,sans-serif;color:#2a2214;overflow:hidden}
+li b{font:400 13px Anton,sans-serif;color:#6b5a1e;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li.hit{background:var(--gold);color:#15100a;box-shadow:0 0 0 2px #15100a,0 0 18px rgba(255,194,58,.8)}
+li.hit b{color:#15100a}
+li.dim{opacity:.35}
+footer{margin-top:26px;color:var(--muted);font-size:13px}
+footer a{color:var(--hz)}
+
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:calc(68px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#0b0705;border-top:1px solid #2a2016;margin:0}
+.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#b3aa90;text-decoration:none;font:600 12px Inter,sans-serif;border:0;background:none;padding:0;border-radius:0;min-height:0}
+.tabs a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.tabs a.on{color:#ffc23a}
+.tabs a.on::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:#ffc23a}
+.tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+li{color:#2a2214}
+li.qm{background:#f2c23055;font-weight:700}
+li.qm b{color:#633806}
+li i{font:400 10px Anton,sans-serif;letter-spacing:.06em;color:#633806;margin-left:auto;font-style:normal}
+.wall .empty{position:relative;text-align:center;color:#2a2416;font:600 15px Inter,sans-serif;padding:18px 0}
+.cta{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--hz);color:#15100a;text-decoration:none;font:600 15px Fredoka,sans-serif;margin-top:14px}
+</style>
+<script>window.goatcounter={no_onload:true};window.gcQ=[];window.gcEv=n=>{try{if(window.goatcounter.count)window.goatcounter.count({path:n,title:n,event:true});else gcQ.push(n)}catch(e){}};</script>
+<script data-goatcounter="https://jointhebunker.goatcounter.com/count" async src="//gc.zgo.at/count.js" onload="try{goatcounter.count({path:location.pathname});gcQ.splice(0).forEach(gcEv)}catch(e){}"></script>
+<script src="/room/cloud.js"></script>
+</head>
+<body>
+<main>
+  <div class="stripes" aria-hidden="true"></div>
+  <h1>The Supply Ledger</h1>
+  <p class="lede">Everyone who keeps the bunker stocked. Every number is permanent. Quartermasters are marked in gold.</p>
+  <form class="find" id="form" autocomplete="off">
+    <label class="at" for="q"><span>@</span><input id="q" placeholder="find your name" autocapitalize="none" spellcheck="false" maxlength="40"></label>
+    <span class="msg" id="msg" role="status" aria-live="polite">Opening the ledger...</span>
+  </form>
+  <section class="wall" aria-label="Supply Ledger">
+    <div class="plaque">SUPPLY LEDGER<small>THEY KEPT US STOCKED</small></div>
+    <ol id="list"></ol>
+  </section>
+  <a class="cta" id="cta" href="/room/">Join the Supply Line in your room</a>
+  <footer>Supply packs are cosmetic only: a badge, a number on this ledger, and for Quartermasters a desk and Ledger board for their room. No coins, no better beds. Names that are reported or not suitable show as Survivor and their floor.</footer>
+</main>
+<script>
+{
+  const FL = [[1,10000],[10001,20000],[20001,30000],[30001,40000],[40001,70000],[70001,85000],[85001,99999]];
+  const floor = b => { const i = FL.findIndex(f => b >= f[0] && b <= f[1]); return i < 0 ? "B?" : "B" + (i + 1); };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const list = document.getElementById("list"), q = document.getElementById("q"), msg = document.getElementById("msg");
+  const C = window.BK_CLOUD; let R = [];
+  const clean = s => s.trim().toLowerCase().replace(/^@+/, "").replace(/\s+/g, "");
+  function find(v) {
+    const k = clean(v), items = [...list.children];
+    items.forEach(li => li.classList.remove("hit", "dim"));
+    if (!k) { msg.textContent = R.length ? `${R.length.toLocaleString()} on the ledger.` : "The ledger is open. No names yet."; return; }
+    let n = 0, first = null;
+    R.forEach((r, i) => { const shown = !C.hidden(r.handle); if (shown && r.handle.includes(k)) { items[i].classList.add("hit"); n++; first = first || items[i]; } else items[i].classList.add("dim"); });
+    if (!n) items.forEach(li => li.classList.remove("dim"));
+    else first.scrollIntoView({ behavior: "smooth", block: "center" });
+    msg.textContent = n ? `${n} name${n > 1 ? "s" : ""} match.` : "Not on the ledger yet.";
+  }
+  (async () => {
+    try {
+      await C.ready; R = (await C.ledger()).rows || [];
+      list.innerHTML = R.length ? R.map(r => `<li class="${r.tier === "qm" ? "qm" : ""}"><b>${r.num}</b><span>${C.hidden(r.handle) ? "Survivor " + floor(r.bed) : "@" + esc(r.handle)}</span>${r.tier === "qm" ? "<i>QM</i>" : ""}</li>`).join("") : "";
+      if (!R.length) list.insertAdjacentHTML("afterend", `<div class="empty">No names yet. Number 1 is still open.</div>`);
+      find(q.value);
+    } catch (e) { msg.textContent = "Couldn't reach the bunker. Try again in a minute."; }
+    try { window.gcEv && window.gcEv("ledger-view"); } catch (e) {}
+  })();
+  document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); find(q.value); });
+  q.addEventListener("input", () => find(q.value));
+}
+</script>
+<nav class="tabs" aria-label="Site">
+  <a href="/" data-t="bed"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M3 14h18M7 9V6"/></svg>My bed</a>
+  <a href="/room/" data-t="room" id="navRoom"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M14 12h.01"/></svg>My room</a>
+  <a href="/room/" data-t="play"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/></svg>Play</a>
+  <a href="/room/" data-t="board" id="navBoard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/></svg>Boards</a>
+  <a href="/founders/" data-t="founders"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"/></svg>Founders</a>
+</nav>
+<script>(()=>{const t=document.querySelector('.tabs [data-t="board"]');if(!t)return;t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="board"]');if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}try{sessionStorage.setItem('bunkerOpenBoards','1')}catch(x){}});})();</script>
+<script>(()=>{const t=document.querySelector('.tabs [data-t="play"]');if(!t)return;
+t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="play"]');
+if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}
+try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
+</body>
+</html>

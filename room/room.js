@@ -60,7 +60,7 @@ const openBoards = (k0, g0) => {
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
-        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
+        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)}${SUPPLY_ON ? supBadge(x.t) : ""} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
     } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
   };
   draw2();
@@ -118,6 +118,20 @@ try {
 } catch (e) {}
 try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
+// ---------- Supply Line: supporter tier for this room (the server decides; this is only a cached copy) ----------
+const SUPPLY_ON = !!(CLOUD && CLOUD.supplyOn);
+const TIER_N = { sup: "Supplier", qm: "Quartermaster" };
+const STORE_URL = "https://qt2k7p-py.myshopify.com/collections/all";
+let SUP = null; try { SUP = JSON.parse(localStorage.getItem("bunkerSupply:" + handle) || "null"); } catch (e) {}
+let supNum = SUP ? SUP.num : null;
+const QM_IDS = ITEMS.filter(i => i.paid === "qm").map(i => i.id);
+function applySupply(equip) {
+  if (SUP && SUP.tier === "qm") { for (const id of QM_IDS) if (!st.own.includes(id)) { st.own.push(id); if (equip) st.eq[freeSpot(BY[id])] = id; } }
+  else { st.own = st.own.filter(x => !QM_IDS.includes(x)); for (const [k, v] of Object.entries(st.eq)) if (QM_IDS.includes(v)) delete st.eq[k]; }
+}
+const setSup = r => { SUP = r && r.tier ? { num: r.num, tier: r.tier } : null; supNum = SUP ? SUP.num : null; try { SUP ? localStorage.setItem("bunkerSupply:" + handle, JSON.stringify(SUP)) : localStorage.removeItem("bunkerSupply:" + handle); } catch (e) {} };
+if (!VISIT) applySupply(false);
+const supBadge = t => t && TIER_N[t] ? `<span class="sbdg ${t}" title="${TIER_N[t]}">${t === "qm" ? "QM" : "SUP"}</span>` : "";
 let syncT = 0;
 const cloudSync = () => { if (!code || !CLOUD) return; clearTimeout(syncT); syncT = setTimeout(() => CLOUD.save(code, handle, bed, st).catch(() => {}), 4000); };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} cloudSync(); };
@@ -232,7 +246,7 @@ const HEAD = { cat: [186, 150], dog: [186, 302], bird: [264, 192], rabbit: [209,
 function crown(x, y) { return `<g transform="translate(${x} ${y})"><path d="M-10 0 l-2 -12 l6 6 l6 -10 l6 10 l6 -6 l-2 12z" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.2"/><circle cx="0" cy="-12" r="1.8" fill="#ff3b3b"/></g>`; }
 function cushion(it, x, y, rx, ry) { const c = it.color; return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="#121210" stroke-width="1.5"/><ellipse cx="${x}" cy="${y - 3}" rx="${rx - 10}" ry="${ry - 5}" fill="#ffffff22"/>` + (it.plaid ? `<path d="M${x - rx + 12} ${y} h${2 * rx - 24} M${x} ${y - ry + 2} v${2 * ry - 4}" stroke="#c5221f" stroke-width="3" opacity=".7"/>` : ""); }
 function draw() {
-  const W = [], a = s => W.push(s), o = { lvl };
+  const W = [], a = s => W.push(s), o = { lvl, supNum };
   a(`<defs><linearGradient id="wl" x1="0" x2="1"><stop offset="0" stop-color="#3f3c30"/><stop offset=".5" stop-color="#6e6a56"/><stop offset="1" stop-color="#3a372c"/></linearGradient>
 <linearGradient id="fl" y1="0" y2="1" x1="0" x2="0"><stop offset="0" stop-color="#2b2820"/><stop offset="1" stop-color="#15130f"/></linearGradient>
 <radialGradient id="lg" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset=".6" stop-color="#ffc23a" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`);
@@ -299,6 +313,7 @@ if (VISIT) {
     if (!CLOUD || CLOUD.hidden(handle)) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; return; }
     try {
       const r = await CLOUD.visit(handle);
+      supNum = r.supNum || null; if (SUPPLY_ON && r.tier) { const h1 = document.querySelector('.rtitle h1'); if (h1) h1.insertAdjacentHTML('beforeend', supBadge(r.tier)); }
       st = { coins: 0, own: [], eq: r.eq || {}, best: {}, earned: 0, coat: r.coat != null && r.coat !== "" && !isNaN(r.coat) ? Number(r.coat) : null };
       draw(); ev("room-visit");
       const voter = CLOUD.voter();
@@ -321,6 +336,7 @@ ${pet ? mate : PETASK}
 <p>${petLine} ${JOB[lvl]}</p>
 <div class="shr"><button class="mini go" id="shareBtn" type="button">Share my room</button><span id="shareMsg"></span></div>
 <div class="savebox votebox"><b>WHAT SHOULD WE ADD?</b><p>Vote for the next pet, room theme, game or feature. The most wanted gets built.</p><button class="mini go" data-vote="" type="button">Vote</button></div>
+${SUPPLY_ON ? `<div class="savebox supbox" id="supply"></div>` : ""}
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
@@ -392,6 +408,38 @@ function showCode(first, gift) {
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
 renderCloud();
+function renderSupply() {
+  const box = $("supply"); if (!box) return;
+  const ledger = `<a class="mini" href="/ledger/">See the Supply Ledger</a>`;
+  const form = `<form id="supForm" class="supf"><input id="supOrd" inputmode="numeric" autocomplete="off" placeholder="Order number, like 1001" maxlength="14"><input id="supEm" type="email" autocomplete="email" placeholder="Email you used at checkout" maxlength="200"><button class="mini go" type="submit">Claim</button></form><p id="supMsg" class="supmsg"></p>`;
+  if (SUP) {
+    box.innerHTML = `<b>SUPPLY LINE ${supBadge(SUP.tier)}</b><p>You're ${TIER_N[SUP.tier]} <b>#${fmt(SUP.num)}</b> on the Supply Ledger. That number is yours for good.${SUP.tier === "qm" ? " Your desk and Ledger board are in your room." : ""}</p><div class="row">${ledger}${SUP.tier === "sup" ? `<button class="lnk" id="supMore" type="button">Upgraded to Quartermaster? Enter the order</button>` : ""}</div><div id="supMoreBox" hidden>${form}</div>`;
+    if ($("supMore")) $("supMore").onclick = () => { $("supMoreBox").hidden = false; $("supMore").remove(); bindSup(); };
+  } else {
+    box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers get a crate badge and a numbered spot on the Supply Ledger. Quartermasters also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the order number from your confirmation email and the email you used at checkout.</p>${form}`;
+    $("supGet").onclick = () => ev("supply-get-tap"); bindSup();
+  }
+}
+function bindSup() {
+  const f = $("supForm"); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault(); const m = $("supMsg"), ord = $("supOrd").value.replace(/[^0-9]/g, ""), em = $("supEm").value.trim();
+    if (!ord || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { m.textContent = "Enter the order number and the email you used at checkout."; return; }
+    m.textContent = "Checking the ledger..."; ev("supply-redeem-try");
+    if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't log your room. Try again in a minute."; return; }
+    try {
+      const r = await CLOUD.redeem(code, ord, em), first = !SUP || SUP.tier !== "qm";
+      setSup(r); applySupply(first && r.tier === "qm"); save(); draw(); renderSupply(); ev("supply-redeemed-" + r.tier);
+    } catch (err) {
+      const msg = { "no match": "No order found with that number and email. Check both and try again.", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
+      m.textContent = msg || "Couldn't reach the bunker. Try again in a minute."; ev("supply-redeem-fail");
+    }
+  };
+}
+if (SUPPLY_ON) {
+  renderSupply(); ev("supply-box-view");
+  if (code && CLOUD) CLOUD.supplyMe(code).then(r => { const wasQm = SUP && SUP.tier === "qm"; setSup(r); applySupply(!wasQm); save(); draw(); renderSupply(); }).catch(() => {});
+}
 
 // ---------- share card: a story-sized picture of your room, drawn on this phone (nothing is uploaded) ----------
 const b64 = buf => { let s = "", u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
