@@ -60,3 +60,6 @@ CREATE TABLE IF NOT EXISTS votes (
   PRIMARY KEY (player, cat)
 );
 CREATE INDEX IF NOT EXISTS votes_cat ON votes(cat, choice);
+
+-- names Ethan has masked by hand after reviewing reports (Survivor B# on boards, room closed)
+CREATE TABLE IF NOT EXISTS hides (handle TEXT PRIMARY KEY, day TEXT);

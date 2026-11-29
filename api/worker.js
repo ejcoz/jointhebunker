@@ -9,7 +9,7 @@ const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 4
 const DAILY_CAP = 800;          // (no longer a daily ceiling: board credit is now limited by time between saves, 2 coins a second, so heavy players are not capped)
 const MAX_STATE = 6000;         // bytes of JSON
 const MIN_GAP_MS = 1500;
-const REPORT_HIDE = 3;          // distinct reporters before a name is masked everywhere        // min time between saves for one player
+const REPORT_REVIEW = 5;        // reports before a name shows up for Ethan's manual review (no automatic masking)        // min time between saves for one player
 
 const J = (o, s = 200, req) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...cors(req) } });
 const cors = req => { const o = req && req.headers.get("origin"); return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "vary": "origin" }; };
@@ -106,7 +106,7 @@ async function visit(req, env, url) {
   const h = cleanHandle(url.searchParams.get("handle"));
   const r = h && await env.DB.prepare("SELECT handle,bed,eq,coat FROM pub WHERE handle=?").bind(h).first();
   if (!r) return J({ error: "closed" }, 404, req);
-  if ((await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE handle=?").bind(h).first()).n >= REPORT_HIDE) return J({ error: "closed" }, 404, req);
+  if (await env.DB.prepare("SELECT 1 FROM hides WHERE handle=?").bind(h).first()) return J({ error: "closed" }, 404, req);
   const likes = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n;
   return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes }, 200, req);
 }
@@ -127,7 +127,8 @@ async function like(req, env) {
   return J({ ok: true, likes: (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n }, 200, req);
 }
 
-// ---- "report this name": three different reporters mask a name as Survivor B# and close its room. Ethan can review the table.
+// ---- "report this name": reports are only logged. Nothing is masked automatically. Names with 5+ reports go to Ethan's review
+// (D1: SELECT handle,COUNT(*) n FROM reports GROUP BY handle HAVING n>=5); he masks one with INSERT INTO hides(handle,day) VALUES(...).
 async function report(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
   const h = cleanHandle(b.handle), voter = String(b.voter || "");
@@ -138,7 +139,7 @@ async function report(req, env) {
   return J({ ok: true }, 200, req);
 }
 async function hiddenList(req, env) {
-  const rows = (await env.DB.prepare("SELECT handle FROM reports GROUP BY handle HAVING COUNT(*) >= ? LIMIT 500").bind(REPORT_HIDE).all()).results || [];
+  const rows = (await env.DB.prepare("SELECT handle FROM hides LIMIT 500").all()).results || [];
   return new Response(JSON.stringify({ hidden: rows.map(r => r.handle) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } });
 }
 
