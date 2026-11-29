@@ -48,12 +48,12 @@ const openBoards = (k0, g0) => {
   const nm = r => { const f = LEVELS.find(l => r.bed >= l[2] && r.bed <= l[3]); const fl = f ? f[0] : "B?"; return CLOUD.hidden(r.handle) ? `Survivor ${fl}` : "@" + esc(r.handle); };
   const draw2 = async () => {
     const kinds = [["coins", "Coins"], ["floors", "Floors"], ...GAMES.map(g => ["g:" + g.id, g.n])], periods = [["today", "Today"], ["week", "This week"], ["all", "All time"]];
-    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns"><button class="mini go" data-vote="" id="bv" type="button">Vote</button><button class="mini" id="bx" type="button">Done</button></span></div>
+    ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns">${handle ? `<button class="mini go" data-vote="" id="bv" type="button">Vote</button>` : ""}<button class="mini" id="bx" type="button">Done</button></span></div>
     <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
     <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
     <div id="bl"><p>Loading...</p></div>`;
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
-    $("bv").addEventListener("click", () => { ov.remove(); });
+    if ($("bv")) $("bv").addEventListener("click", () => { ov.remove(); });
     ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
       await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
