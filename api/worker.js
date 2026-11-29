@@ -9,7 +9,11 @@ const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 4
 const DAILY_CAP = 800;          // (no longer a daily ceiling: board credit is now limited by time between saves, 2 coins a second, so heavy players are not capped)
 const MAX_STATE = 6000;         // bytes of JSON
 const MIN_GAP_MS = 1500;
-const REPORT_HIDE = 3;          // distinct reporters before a name is masked everywhere        // min time between saves for one player
+const REPORT_HIDE = 3;
+// ---- Supply Line: Shopify product id -> tier. Paid room items only Quartermasters may show to visitors.
+const SUPPLY_PRODUCTS = { "10480690692394": "sup", "10480691904810": "qm" };
+const QM_ITEMS = ["corner-qm-desk", "wall-qm-ledger"];
+const REDEEM_TRIES = 8;         // redeem attempts per room per day          // distinct reporters before a name is masked everywhere        // min time between saves for one player
 
 const J = (o, s = 200, req) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...cors(req) } });
 const cors = req => { const o = req && req.headers.get("origin"); return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "vary": "origin" }; };
@@ -20,6 +24,14 @@ const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const cleanHandle = h => String(h || "").toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "").slice(0, 40);
 const FLOORS = [[1, 10000], [10001, 20000], [20001, 30000], [30001, 40000], [40001, 70000], [70001, 85000], [85001, 99999]];
 const floorOf = b => { const i = FLOORS.findIndex(f => b >= f[0] && b <= f[1]); return i < 0 ? 0 : i + 1; };
+const tierOf = async (env, id) => (await env.DB.prepare("SELECT tier FROM supporters WHERE player=? AND revoked=0").bind(id).first())?.tier || null;
+const stripPaid = (eq, tier) => { if (tier === "qm") return eq; const o = {}; for (const [k, v] of Object.entries(eq || {})) if (!QM_ITEMS.includes(v)) o[k] = v; return o; };
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const sameStr = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function hmacOk(raw, sig, secret) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return sameStr(b64(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw))), String(sig || ""));
+}
 
 // validates and trims the room state sent by the browser
 export function cleanState(s) {
@@ -51,7 +63,7 @@ async function save(req, env) {
     env.DB.prepare("INSERT INTO players(id,handle,bed,state,earned,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET handle=excluded.handle,bed=excluded.bed,state=excluded.state,earned=excluded.earned,updated=excluded.updated").bind(id, handle, bed, kept, earned, row ? row.created : now, now),
     env.DB.prepare("INSERT INTO daily(player,day,gained,writes) VALUES(?,?,?,1) ON CONFLICT(player,day) DO UPDATE SET gained=gained+?, writes=writes+1").bind(id, d, allowed, allowed),
   ]);
-  if (row) await env.DB.prepare("UPDATE pub SET bed=?,eq=?,coat=?,updated=? WHERE player=?").bind(bed, JSON.stringify(st.eq), st.coat == null ? null : String(st.coat), now, id).run();
+  if (row) await env.DB.prepare("UPDATE pub SET bed=?,eq=?,coat=?,updated=? WHERE player=?").bind(bed, JSON.stringify(stripPaid(st.eq, await tierOf(env, id))), st.coat == null ? null : String(st.coat), now, id).run();
   return J({ ok: true, code: created ? code : undefined, earned }, 200, req);
 }
 
@@ -78,9 +90,9 @@ async function board(req, env, url) {
   let rows;
   if (kind === "game") {
     const g = url.searchParams.get("game"); if (!(g in GAMES)) return J({ error: "bad game" }, 400, req);
-    rows = (await env.DB.prepare("SELECT p.handle,p.bed,MAX(s.best) v FROM scores s JOIN players p ON p.id=s.player WHERE s.game=? AND s.day>=? GROUP BY s.player ORDER BY v DESC LIMIT 10").bind(g, since).all()).results;
+    rows = (await env.DB.prepare("SELECT p.handle,p.bed,MAX(s.best) v,su.tier t FROM scores s JOIN players p ON p.id=s.player LEFT JOIN supporters su ON su.player=p.id AND su.revoked=0 WHERE s.game=? AND s.day>=? GROUP BY s.player ORDER BY v DESC LIMIT 10").bind(g, since).all()).results;
   } else if (kind === "coins") {
-    rows = (await env.DB.prepare("SELECT p.handle,p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? GROUP BY d.player HAVING v>0 ORDER BY v DESC LIMIT 10").bind(since).all()).results;
+    rows = (await env.DB.prepare("SELECT p.handle,p.bed,SUM(d.gained) v,su.tier t FROM daily d JOIN players p ON p.id=d.player LEFT JOIN supporters su ON su.player=p.id AND su.revoked=0 WHERE d.day>=? GROUP BY d.player HAVING v>0 ORDER BY v DESC LIMIT 10").bind(since).all()).results;
   } else if (kind === "floors") {
     const all = (await env.DB.prepare("SELECT p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? GROUP BY p.bed").bind(since).all()).results;
     const t = {}; for (const r of all) { const f = floorOf(r.bed); if (f) t[f] = (t[f] || 0) + r.v; }
@@ -99,16 +111,16 @@ async function pub(req, env) {
   const held = await env.DB.prepare("SELECT player FROM pub WHERE handle=?").bind(row.handle).first();
   if (held && held.player !== id) return J({ error: "taken" }, 409, req);
   const st = JSON.parse(row.state);
-  await env.DB.prepare("INSERT INTO pub(handle,player,bed,eq,coat,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(handle) DO UPDATE SET bed=excluded.bed,eq=excluded.eq,coat=excluded.coat,updated=excluded.updated").bind(row.handle, id, row.bed, JSON.stringify(st.eq || {}), st.coat == null ? null : String(st.coat), Date.now()).run();
+  await env.DB.prepare("INSERT INTO pub(handle,player,bed,eq,coat,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(handle) DO UPDATE SET bed=excluded.bed,eq=excluded.eq,coat=excluded.coat,updated=excluded.updated").bind(row.handle, id, row.bed, JSON.stringify(stripPaid(st.eq || {}, await tierOf(env, id))), st.coat == null ? null : String(st.coat), Date.now()).run();
   return J({ ok: true, on: true }, 200, req);
 }
 async function visit(req, env, url) {
   const h = cleanHandle(url.searchParams.get("handle"));
-  const r = h && await env.DB.prepare("SELECT handle,bed,eq,coat FROM pub WHERE handle=?").bind(h).first();
+  const r = h && await env.DB.prepare("SELECT pub.handle,pub.bed,pub.eq,pub.coat,su.tier t FROM pub LEFT JOIN supporters su ON su.player=pub.player AND su.revoked=0 WHERE pub.handle=?").bind(h).first();
   if (!r) return J({ error: "closed" }, 404, req);
   if ((await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE handle=?").bind(h).first()).n >= REPORT_HIDE) return J({ error: "closed" }, 404, req);
   const likes = (await env.DB.prepare("SELECT COUNT(*) n FROM likes WHERE handle=?").bind(h).first()).n;
-  return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes }, 200, req);
+  return J({ handle: r.handle, bed: r.bed, eq: JSON.parse(r.eq), coat: r.coat, likes, tier: r.t || null }, 200, req);
 }
 async function pubs(req, env, url) {
   const hs = [...new Set(String(url.searchParams.get("handles") || "").split(",").map(cleanHandle).filter(Boolean))].slice(0, 12);
@@ -160,6 +172,61 @@ async function votes(req, env, url) {
   return new Response(JSON.stringify({ tally, mine }), { headers: { "content-type": "application/json", "cache-control": code ? "no-store" : "public, max-age=30", ...cors(req) } });
 }
 
+// ---- Supply Line. Shopify calls /shop/paid (orders/paid) and /shop/cancelled (orders/cancelled), signed with SHOPIFY_SECRET.
+// A buyer redeems in their room with the order number from Shopify's own confirmation email plus their checkout email.
+// Secrets (wrangler secret put): SHOPIFY_SECRET (webhook signing secret), SUPPLY_PEPPER (any long random string).
+const T = (t, s = 200) => new Response(t, { status: s });
+async function shopHook(req, env, kind) {
+  const raw = await req.text();
+  if (!env.SHOPIFY_SECRET || !env.SUPPLY_PEPPER || !(await hmacOk(raw, req.headers.get("x-shopify-hmac-sha256"), env.SHOPIFY_SECRET))) return T("unauthorized", 401);
+  let o; try { o = JSON.parse(raw); } catch { return T("bad", 400); }
+  const oid = String(o.id || ""); if (!oid) return T("ok");
+  if (kind === "cancelled") {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE supply_orders SET cancelled=1 WHERE order_id=?").bind(oid),
+      env.DB.prepare("UPDATE supporters SET revoked=1 WHERE order_id=?").bind(oid),
+    ]);
+    return T("ok");
+  }
+  let sup = 0, qm = 0;
+  for (const li of o.line_items || []) { const t = SUPPLY_PRODUCTS[String(li.product_id)], q = Math.max(0, Math.min(20, li.quantity | 0)); if (t === "sup") sup += q; if (t === "qm") qm += q; }
+  const email = String(o.email || o.contact_email || (o.customer && o.customer.email) || "").trim().toLowerCase(), num = String(o.name || o.order_number || "").replace(/[^0-9]/g, "").slice(0, 12);
+  if ((!sup && !qm) || !email || !num) return T("ok");
+  await env.DB.prepare("INSERT OR IGNORE INTO supply_orders(order_id,num,email_h,sup,qm,created) VALUES(?,?,?,?,?,?)").bind(oid, num, await sha(env.SUPPLY_PEPPER + "|" + email), sup, qm, Date.now()).run();
+  return T("ok");
+}
+async function redeem(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const code = normCode(b.code), num = String(b.order || "").replace(/[^0-9]/g, "").slice(0, 12), email = String(b.email || "").trim().toLowerCase();
+  if (!code || !num || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return J({ error: "check" }, 400, req);
+  if (!env.SUPPLY_PEPPER) return J({ error: "closed" }, 503, req);
+  const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
+  const d = day(), tries = (await env.DB.prepare("INSERT INTO redeem_tries(player,day,n) VALUES(?,?,1) ON CONFLICT(player,day) DO UPDATE SET n=n+1 RETURNING n").bind(id, d).first()).n;
+  if (tries > REDEEM_TRIES) return J({ error: "slow down" }, 429, req);
+  const ord = await env.DB.prepare("SELECT * FROM supply_orders WHERE num=? AND email_h=? AND cancelled=0").bind(num, await sha(env.SUPPLY_PEPPER + "|" + email)).first();
+  if (!ord) return J({ error: "no match" }, 404, req);
+  const tier = ord.qm > ord.used_qm ? "qm" : ord.sup > ord.used_sup ? "sup" : null;
+  if (!tier) return J({ error: "used" }, 409, req);
+  const cur = await env.DB.prepare("SELECT num,tier,revoked FROM supporters WHERE player=?").bind(id).first();
+  if (cur && !cur.revoked && (cur.tier === "qm" || tier === "sup")) return J({ error: "already", num: cur.num, tier: cur.tier }, 409, req);
+  const col = tier === "qm" ? "used_qm" : "used_sup", cap = tier === "qm" ? "qm" : "sup";
+  const took = await env.DB.prepare(`UPDATE supply_orders SET ${col}=${col}+1 WHERE order_id=? AND ${col}<${cap}`).bind(ord.order_id).run();
+  if (!took.meta || !took.meta.changes) return J({ error: "used" }, 409, req);
+  if (cur) await env.DB.prepare("UPDATE supporters SET tier=?,order_id=?,revoked=0 WHERE player=?").bind(tier, ord.order_id, id).run();
+  else await env.DB.prepare("INSERT INTO supporters(player,tier,order_id,created) VALUES(?,?,?,?)").bind(id, tier, ord.order_id, Date.now()).run();
+  const row = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=?").bind(id).first();
+  return J({ ok: true, num: row.num, tier: row.tier, upgraded: !!cur && !cur.revoked }, 200, req);
+}
+async function supplyMe(req, env, url) {
+  const code = normCode(url.searchParams.get("code")); if (!code) return J({ error: "bad code" }, 400, req);
+  const r = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=? AND revoked=0").bind(await sha(code)).first();
+  return new Response(JSON.stringify(r ? { num: r.num, tier: r.tier } : {}), { headers: { "content-type": "application/json", "cache-control": "no-store", ...cors(req) } });
+}
+async function ledger(req, env) {
+  const rows = (await env.DB.prepare("SELECT su.num,su.tier,p.handle,p.bed FROM supporters su JOIN players p ON p.id=su.player WHERE su.revoked=0 ORDER BY su.num LIMIT 2000").all()).results || [];
+  return new Response(JSON.stringify({ rows }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -177,6 +244,11 @@ export default {
       if (url.pathname === "/hidden" && req.method === "GET") return await hiddenList(req, env);
       if (url.pathname === "/vote" && req.method === "POST") return await vote(req, env);
       if (url.pathname === "/votes" && req.method === "GET") return await votes(req, env, url);
+      if (url.pathname === "/shop/paid" && req.method === "POST") return await shopHook(req, env, "paid");
+      if (url.pathname === "/shop/cancelled" && req.method === "POST") return await shopHook(req, env, "cancelled");
+      if (url.pathname === "/supply/redeem" && req.method === "POST") return await redeem(req, env);
+      if (url.pathname === "/supply/me" && req.method === "GET") return await supplyMe(req, env, url);
+      if (url.pathname === "/supply/ledger" && req.method === "GET") return await ledger(req, env);
       return J({ ok: true, service: "bunker-api" }, 200, req);
     } catch (e) { return J({ error: "server" }, 500, req); }
   },

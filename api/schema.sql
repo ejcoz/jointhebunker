@@ -60,3 +60,33 @@ CREATE TABLE IF NOT EXISTS votes (
   PRIMARY KEY (player, cat)
 );
 CREATE INDEX IF NOT EXISTS votes_cat ON votes(cat, choice);
+
+-- ---- Supply Line (supporter tags). Added on branch supply-line; run on D1 only at launch. ----
+-- Paid Shopify orders arrive by webhook (orders/paid). Only a peppered hash of the checkout email is kept.
+CREATE TABLE IF NOT EXISTS supply_orders (
+  order_id TEXT PRIMARY KEY,    -- Shopify order id (webhooks can repeat; INSERT OR IGNORE)
+  num TEXT NOT NULL,            -- order number digits, e.g. "1001" for #1001
+  email_h TEXT NOT NULL,        -- sha256(pepper | lowercased email)
+  sup INTEGER NOT NULL DEFAULT 0,
+  qm INTEGER NOT NULL DEFAULT 0,
+  used_sup INTEGER NOT NULL DEFAULT 0,
+  used_qm INTEGER NOT NULL DEFAULT 0,
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS supply_orders_num ON supply_orders(num);
+-- the Supply Ledger. num is permanent and never reused (AUTOINCREMENT). One row per player; upgrading keeps the number.
+CREATE TABLE IF NOT EXISTS supporters (
+  num INTEGER PRIMARY KEY AUTOINCREMENT,
+  player TEXT NOT NULL UNIQUE,  -- players.id
+  tier TEXT NOT NULL,           -- 'sup' (Supplier) or 'qm' (Quartermaster)
+  order_id TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS redeem_tries (
+  player TEXT NOT NULL,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (player, day)
+);
