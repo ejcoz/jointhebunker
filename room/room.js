@@ -98,6 +98,7 @@ if (!handle || !L) {
       } });
   };
   $("tryBtn").onclick = guestPlay;
+  window.BK_OPENPLAY = () => { ev("gate-play-tab"); guestPlay(); }; // Play tab on the gate: same-page link never reloads, so start the guest game here
   window.BK_OPENBOARDS = () => { if (!document.querySelector(".boardov")) openBoards(); };
   $("seeBoards").onclick = () => { ev("gate-boards-open"); openBoards(); };
   try { if (sessionStorage.getItem("bunkerOpenBoards")) { sessionStorage.removeItem("bunkerOpenBoards"); if (CLOUD_ON) setTimeout(() => openBoards(), 200); } } catch (e) {}

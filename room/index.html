@@ -217,6 +217,7 @@ body.gameopen .tabs{display:none}
 <script>(()=>{const t=document.querySelector('.tabs [data-t="play"]');if(!t)return;
 t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="play"]');
 if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}
+if(window.BK_OPENPLAY){e.preventDefault();window.BK_OPENPLAY();return;}
 try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
 <script>(()=>{const s=document.getElementById("dockSlot"),d=document.getElementById("dock");if(s&&d)s.replaceWith(d);
 const pb=document.querySelector('#dock [data-d="play"]');let go=null;try{go=sessionStorage.getItem("bunkerOpenPlay");if(document.getElementById("room"))sessionStorage.removeItem("bunkerOpenPlay")}catch(e){}
