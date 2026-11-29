@@ -213,7 +213,7 @@ body.gameopen .tabs{display:none}
   <a href="/room/" data-t="board" id="navBoard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/></svg>Boards</a>
   <a href="/founders/" data-t="founders"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"/></svg>Founders</a>
 </nav>
-<script>(()=>{const t=document.querySelector('.tabs [data-t="board"]');if(!t)return;t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="board"]');if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}try{sessionStorage.setItem('bunkerOpenBoards','1')}catch(x){}});})();</script>
+<script>(()=>{const t=document.querySelector('.tabs [data-t="board"]');if(!t)return;t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="board"]');if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}if(window.BK_OPENBOARDS){e.preventDefault();window.BK_OPENBOARDS();return;}try{sessionStorage.setItem('bunkerOpenBoards','1')}catch(x){}});})();</script>
 <script>(()=>{const t=document.querySelector('.tabs [data-t="play"]');if(!t)return;
 t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="play"]');
 if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}
