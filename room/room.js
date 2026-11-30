@@ -377,12 +377,12 @@ app.innerHTML = `
 <div class="roomwrap"><svg id="room" viewBox="0 0 300 400" role="img" aria-label="Your bunker room"></svg></div>
 <div class="rtitle"><h1>YOUR ROOM</h1><div class="k">${lvl} · BED ${fmt(bed)}</div></div>
 <div id="dockSlot"></div>
+${SUPPLY_ON ? `<div class="savebox supbox" id="supply"></div>` : ""}
 ${pet ? mate : PETASK}
 <div id="coats"></div>
 <p>${petLine} ${JOB[lvl]}</p>
 <div class="shr"><button class="mini go" id="shareBtn" type="button">Share my room</button><span id="shareMsg"></span></div>
 <div class="savebox votebox"><b>WHAT SHOULD WE ADD?</b><p>Vote for the next pet, room theme, game or feature. The most wanted gets built.</p><button class="mini go" data-vote="" type="button">Vote</button></div>
-${SUPPLY_ON ? `<div class="savebox supbox" id="supply"></div>` : ""}
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
 <div id="pinBox" hidden></div>
