@@ -31,6 +31,18 @@ const CLOUD = window.BK_CLOUD;
 const GUEST_CAP = 300; // most coins a guest can bank before moving in (added once, to a brand-new room)
 // preview switch: the cloud boxes only show with &cloud=1 in the link (remembered on this device) until we turn them on for everyone
 const CLOUD_ON = (() => { try { if (qs.get("cloud") === "1") localStorage.setItem("bunkerCloud", "1"); if (qs.get("cloud") === "0") localStorage.removeItem("bunkerCloud"); return !!localStorage.getItem("bunkerCloud") || window.BK_CLOUD_PUBLIC === true; } catch (e) { return window.BK_CLOUD_PUBLIC === true; } })();
+// one confirm box for both report buttons: nothing is sent until the player taps "Report"
+const askReport = (name, onYes) => { const old = document.getElementById("repAsk"); if (old) old.remove();
+  const w = document.createElement("div"); w.id = "repAsk"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
+  w.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:24px";
+  w.innerHTML = `<div style="background:#16140f;border:2px solid #f2c230;border-radius:18px;max-width:340px;width:100%;padding:22px 20px;text-align:center;font-family:inherit;color:#eee">
+    <p style="margin:0 0 6px;font-size:20px;font-weight:700">Report @${esc(name)}?</p>
+    <p style="margin:0 0 18px;font-size:14px;opacity:.8">Only report names that are rude or unsafe. A real person checks every report.</p>
+    <div style="display:flex;gap:10px;justify-content:center"><button type="button" id="repNo" style="flex:1;padding:12px;border-radius:12px;border:2px solid #f2c230;background:none;color:#f2c230;font:inherit;font-weight:700">Cancel</button>
+    <button type="button" id="repYes" style="flex:1;padding:12px;border-radius:12px;border:0;background:#ff3b3b;color:#fff;font:inherit;font-weight:700">Report</button></div></div>`;
+  document.body.appendChild(w); const close = () => w.remove();
+  w.onclick = e => { if (e.target === w) close(); }; w.querySelector("#repNo").onclick = close;
+  w.querySelector("#repYes").onclick = () => { close(); onYes(); }; w.querySelector("#repNo").focus(); };
 const normCode = c => { const t = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^BUNK/, ""); return t.length === 12 ? "BUNK-" + t.slice(0, 4) + "-" + t.slice(4, 8) + "-" + t.slice(8) : ""; };
 const restoreWith = async raw => {
   const c = normCode(raw); if (!c) throw new Error("That code doesn't look right.");
@@ -55,7 +67,7 @@ const openBoards = (k0, g0) => {
     <div id="bl"><p>Loading...</p></div>`;
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
     if ($("bv")) $("bv").addEventListener("click", () => { ov.remove(); });
-    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
+    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { if (!rp.disabled) askReport(rp.dataset.r, () => CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; })); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
       await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
@@ -327,7 +339,7 @@ if (VISIT) {
       let liked = false; try { liked = !!localStorage.getItem("bunkerLiked:" + handle); } catch (e) {}
       let n = r.likes || 0;
       $("vmsg").textContent = pet ? "Welcome in. Say hi to the bunkmate." : "Welcome in.";
-      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}<button class="lnk" id="vRep" type="button">Report this name</button>`; $("vRep").onclick = async () => { try { await CLOUD.report(handle); $("vRep").textContent = "Reported. Thank you."; $("vRep").disabled = true; ev("report-name"); } catch (e) { $("vRep").textContent = "Couldn't send. Try again."; } }; if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
+      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}<button class="lnk" id="vRep" type="button">Report this name</button>`; $("vRep").onclick = () => askReport(handle, async () => { try { await CLOUD.report(handle); $("vRep").textContent = "Reported. Thank you."; $("vRep").disabled = true; ev("report-name"); } catch (e) { $("vRep").textContent = "Couldn't send. Try again."; } }); if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
       paint();
     } catch (e) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; }
   })();
