@@ -7,6 +7,7 @@ const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60,
   pipes_p: 20000, gen_p: 20000, pantry_p: 20000, shaft_p: 20000, hatch_p: 20000 };
 const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 40 }; // most points per second a human can make
 const DAILY_CAP = 800;          // (no longer a daily ceiling: board credit is now limited by time between saves, 2 coins a second, so heavy players are not capped)
+const DAY_MAX = 10000;          // most board coins one player can be credited per UTC day (30 Nov: a bot-like name earned 33k in 12 h; the top human that day had 2.5k)
 const MAX_STATE = 6000;         // bytes of JSON
 const MIN_GAP_MS = 1500;
 const REPORT_REVIEW = 5;        // reports before a name shows up for Ethan's manual review (no automatic masking)        // min time between saves for one player
@@ -46,7 +47,7 @@ async function save(req, env) {
   const prevEarned = row ? row.earned : 0, prevDaily = (await env.DB.prepare("SELECT gained FROM daily WHERE player=? AND day=?").bind(id, d).first())?.gained || 0;
   let rise = Math.max(0, st.earned - prevEarned);
   if (created) rise = Math.min(rise, DAILY_CAP); // a first save carries history; trust it up to one day's cap, rest is local
-  const allowed = Math.max(0, Math.min(rise, created ? 0 : Math.round(Math.min(21600, (now - row.updated) / 1000) * 2) + 150));
+  const allowed = Math.max(0, Math.min(rise, created ? 0 : Math.round(Math.min(21600, (now - row.updated) / 1000) * 2) + 150, DAY_MAX - prevDaily));
   const earned = created ? Math.min(st.earned, DAILY_CAP * 3) : prevEarned + allowed;
   const kept = JSON.stringify({ ...st, earned });
   await env.DB.batch([
@@ -80,11 +81,11 @@ async function board(req, env, url) {
   let rows;
   if (kind === "game") {
     const g = url.searchParams.get("game"); if (!(g in GAMES)) return J({ error: "bad game" }, 400, req);
-    rows = (await env.DB.prepare("SELECT p.handle,p.bed,MAX(s.best) v FROM scores s JOIN players p ON p.id=s.player WHERE s.game=? AND s.day>=? GROUP BY s.player ORDER BY v DESC LIMIT 10").bind(g, since).all()).results;
+    rows = (await env.DB.prepare("SELECT p.handle,p.bed,MAX(s.best) v FROM scores s JOIN players p ON p.id=s.player WHERE s.game=? AND s.day>=? AND p.handle NOT IN (SELECT handle FROM hides) GROUP BY s.player ORDER BY v DESC LIMIT 10").bind(g, since).all()).results;
   } else if (kind === "coins") {
-    rows = (await env.DB.prepare("SELECT p.handle,p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? GROUP BY d.player HAVING v>0 ORDER BY v DESC LIMIT 10").bind(since).all()).results;
+    rows = (await env.DB.prepare("SELECT p.handle,p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? AND p.handle NOT IN (SELECT handle FROM hides) GROUP BY d.player HAVING v>0 ORDER BY v DESC LIMIT 10").bind(since).all()).results;
   } else if (kind === "floors") {
-    const all = (await env.DB.prepare("SELECT p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? GROUP BY p.bed").bind(since).all()).results;
+    const all = (await env.DB.prepare("SELECT p.bed,SUM(d.gained) v FROM daily d JOIN players p ON p.id=d.player WHERE d.day>=? AND p.handle NOT IN (SELECT handle FROM hides) GROUP BY p.bed").bind(since).all()).results;
     const t = {}; for (const r of all) { const f = floorOf(r.bed); if (f) t[f] = (t[f] || 0) + r.v; }
     rows = Object.entries(t).map(([f, v]) => ({ floor: +f, v })).sort((a, b) => b.v - a.v);
   } else return J({ error: "bad kind" }, 400, req);
