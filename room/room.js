@@ -414,7 +414,7 @@ function renderPin() {
     if (code && !pinSet) { try { const r = await CLOUD.pinHas(code); if (me !== pinRun) return; if (r.pin) { pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} } else if (r.taken) box.dataset.taken = "1"; } catch (e) {} }
     box.hidden = false;
     if (pinSet) { box.innerHTML = `<p class="pinok">🔒 PIN set. On any phone: open your room, tap <b>Restore with PIN</b>, type it in.</p><button class="lnk" id="pinChg" type="button">Change PIN</button><div id="pinF"></div>`; $("pinChg").onclick = () => pinForm(true); return; }
-    box.innerHTML = box.dataset.taken ? `<p><b>This name already has a PIN</b> from another phone. Restore with that PIN below to bring that room here.</p>` : `<p><b>Set a 4-digit PIN.</b> Then your name and PIN bring this room back on any phone. No code to keep.</p><div id="pinF"></div>`;
+    box.innerHTML = box.dataset.taken ? `<p><b>Your main room is on another phone.</b> That room has more progress under this name, so the PIN is set from there. Already set one? Restore with it below.</p>` : `<p><b>Set a 4-digit PIN.</b> Then your name and PIN bring this room back on any phone. No code to keep.</p><div id="pinF"></div>`;
     if (!box.dataset.taken) pinForm(false);
     const rf = document.createElement("div"); rf.innerHTML = `<form id="pinR" class="rcf"><input id="pinRI" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="On a new phone? Your PIN" maxlength="4"><button class="mini" type="submit">Restore with PIN</button></form><p id="pinRM"></p>`; box.appendChild(rf);
     let confirmN = 0;
@@ -431,7 +431,7 @@ function pinForm(change) {
     m.textContent = "Saving...";
     if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't reach the bunker. Try again in a minute."; return; }
     try { await CLOUD.pinSet(code, pin); pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} ev(change ? "pin-change" : "pin-set"); renderPin(); }
-    catch (err) { m.textContent = err.status === 409 ? "This name already has a PIN from another phone. Restore with it instead." : err.status === 400 ? "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number." : "Couldn't reach the bunker. Try again in a minute."; } };
+    catch (err) { m.textContent = err.status === 409 ? "Your main room (the one with the most progress under this name) is on another phone. Set the PIN there, or restore with it here." : err.status === 400 ? "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number." : "Couldn't reach the bunker. Try again in a minute."; } };
 }
 
 // "Don't lose your room" nudge (once a day, only for rooms not saved to the cloud)

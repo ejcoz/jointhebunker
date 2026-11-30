@@ -174,9 +174,11 @@ async function pinSet(req, env) {
   const id = await pid(env, code), row = await env.DB.prepare("SELECT handle,bed FROM players WHERE id=?").bind(id).first();
   if (!row) return J({ error: "unknown code" }, 404, req);
   if (!PIN_OK(p, row.bed)) return J({ error: "weak pin" }, 400, req);
-  const held = await env.DB.prepare("SELECT player FROM pins WHERE handle=?").bind(row.handle).first();
-  if (held && held.player !== id) return J({ error: "taken" }, 409, req);
-  await env.DB.prepare("INSERT INTO pins(handle,player,hash,fails,lock_until,updated) VALUES(?,?,?,0,0,?) ON CONFLICT(handle) DO UPDATE SET hash=excluded.hash,fails=0,lock_until=0,updated=excluded.updated").bind(row.handle, id, await pinHash(env, row.handle, p), Date.now()).run();
+  // Only the save that has EARNED the most under a name can own its PIN (ties: the oldest). A stranger who makes a new save
+  // under a top player's name starts at 0, so they can't take that player's PIN; if they somehow did, the real player's save reclaims it.
+  const owner = await env.DB.prepare("SELECT id FROM players WHERE handle=? ORDER BY earned DESC, created ASC, id ASC LIMIT 1").bind(row.handle).first();
+  if (!owner || owner.id !== id) return J({ error: "taken" }, 409, req);
+  await env.DB.prepare("INSERT INTO pins(handle,player,hash,fails,lock_until,updated) VALUES(?,?,?,0,0,?) ON CONFLICT(handle) DO UPDATE SET player=excluded.player,hash=excluded.hash,fails=0,lock_until=0,updated=excluded.updated").bind(row.handle, id, await pinHash(env, row.handle, p), Date.now()).run();
   return J({ ok: true, pin: true }, 200, req);
 }
 async function pinRestore(req, env) {
@@ -211,7 +213,8 @@ async function pinHas(req, env, url) {
   const id = await pid(env, code), row = await env.DB.prepare("SELECT handle FROM players WHERE id=?").bind(id).first();
   if (!row) return J({ error: "unknown code" }, 404, req);
   const p = await env.DB.prepare("SELECT player FROM pins WHERE handle=?").bind(row.handle).first();
-  return J({ pin: !!p && p.player === id, taken: !!p && p.player !== id }, 200, req);
+  const owner = await env.DB.prepare("SELECT id FROM players WHERE handle=? ORDER BY earned DESC, created ASC, id ASC LIMIT 1").bind(row.handle).first();
+  return J({ pin: !!p && p.player === id, taken: !owner || owner.id !== id }, 200, req);
 }
 
 export default {
