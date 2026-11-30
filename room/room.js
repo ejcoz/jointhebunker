@@ -46,7 +46,13 @@ const askReport = (name, onYes) => { const old = document.getElementById("repAsk
 const normCode = c => { const t = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^BUNK/, ""); return t.length === 12 ? "BUNK-" + t.slice(0, 4) + "-" + t.slice(4, 8) + "-" + t.slice(8) : ""; };
 const restoreWith = async raw => {
   const c = normCode(raw); if (!c) throw new Error("That code doesn't look right.");
-  const r = await CLOUD.load(c), s = r.state || {};
+  applyRestore(await CLOUD.load(c), c);
+};
+const pinOk = (p, b) => /^\d{4}$/.test(p) && !/^(\d)\1{3}$/.test(p) && !["1234", "4321", "0123", "3210", "2580", "1212", "6969"].includes(p) && p !== String(b || "").slice(-4).padStart(4, "0");
+const pinMsg = (e, h) => !e || !e.status ? "Couldn't reach the bunker. Try again in a minute." : e.status === 404 ? "No PIN is set for @" + h + " yet. Set one from the phone your room is on." : e.status === 429 ? "Too many wrong tries. Try again in " + (e.mins || 60) + " minutes." : e.status === 403 ? "Wrong PIN." + (e.left ? " " + e.left + " tr" + (e.left === 1 ? "y" : "ies") + " left before a 1-hour lock." : "") : "That PIN didn't work.";
+const pinRestoreAs = async (h, pin) => { const r = await CLOUD.pinRestore(h, pin); try { localStorage.setItem("bunkerPin:" + r.handle, "1"); } catch (e) {} ev("pin-restore"); applyRestore(r, r.code); };
+const applyRestore = (r, c) => {
+  const s = r.state || {};
   try {
     localStorage.setItem("bunkerRoom:" + r.handle, JSON.stringify(s)); localStorage.setItem("bunkerCode:" + r.handle, c);
     localStorage.setItem("bunkerHandle", r.handle); localStorage.setItem("bunkerRoomUrl", "/room/#h=" + encodeURIComponent(r.handle) + "&b=" + r.bed);
@@ -93,9 +99,13 @@ if (!handle || !L) {
   <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form></div>
   <p class="try"><button class="btn" id="seeBoards" type="button">See the leaderboards</button></p>
   <p class="fine">Can't find your name? Follow @jointhebunker and check back after the next Transmission.</p>
-  <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p></div>`;
+  <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p>
+  <div id="gpin" hidden><p class="fine"><a href="#" id="gpLink">New phone? Get your room back with your name and PIN</a></p><form id="gpForm" class="goform" hidden><span>@</span><input id="gpU" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><input id="gpP" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="PIN" maxlength="4" style="max-width:76px"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="gpMsg"></p></div></div>`;
   ev("room-gate-view");
   $("rcLink").onclick = e => { e.preventDefault(); $("rcForm").hidden = false; $("rcIn").focus(); };
+  if (CLOUD && CLOUD_ON) CLOUD.pinOn.then(on => { if (on && $("gpin")) $("gpin").hidden = false; });
+  $("gpLink").onclick = e => { e.preventDefault(); $("gpForm").hidden = false; $("gpU").focus(); };
+  $("gpForm").onsubmit = async e => { e.preventDefault(); const h = $("gpU").value.trim().toLowerCase().replace(/^@+/, ""), pin = $("gpP").value.trim(); if (!h || !/^\d{4}$/.test(pin)) { $("gpMsg").textContent = "Type your username and your 4-digit PIN."; return; } $("gpMsg").textContent = "Looking..."; try { await pinRestoreAs(h, pin); } catch (err) { $("gpMsg").textContent = pinMsg(err, h); } };
   $("rcForm").onsubmit = async e => { e.preventDefault(); $("rcMsg").textContent = "Looking..."; try { await restoreWith($("rcIn").value); } catch (err) { $("rcMsg").textContent = restoreMsg(err); } };
   $("go").onsubmit = e => { e.preventDefault(); const u = $("gu").value.trim().replace(/^@+/, ""); if (u) { ev("room-gate-go"); location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; } };
   // guest game: one free run of Patch the Pipes before typing a username. Coins are held on this device and added to the room on its first open.
@@ -357,6 +367,7 @@ ${pet ? mate : PETASK}
 <div class="savebox votebox"><b>WHAT SHOULD WE ADD?</b><p>Vote for the next pet, room theme, game or feature. The most wanted gets built.</p><button class="mini go" data-vote="" type="button">Vote</button></div>
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
+<div id="pinBox" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
 <button class="lnk" id="saveBtn" type="button">Older way: save a room link</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
 <div class="hint" id="hint"><b>How it works</b><ol><li><b>Play</b> a game to earn coins.</li><li>Open the <b>Catalogue</b> and tap anything to try it on.</li><li>Buy it. It stays in your room.</li></ol><button id="hintX" type="button" aria-label="Got it">Got it</button></div>
@@ -391,6 +402,36 @@ function renderCloud() {
     row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Log my room</button>`;
     $("cloudSave").onclick = () => cloudSaveNow();
   }
+  renderPin();
+}
+// PIN: set one (needs a logged room; logging happens first if needed) or restore with one on this phone
+let pinSet = false, pinRun = 0; try { pinSet = !!localStorage.getItem("bunkerPin:" + handle); } catch (e) {}
+function renderPin() {
+  const box = $("pinBox"); if (!box || !CLOUD || !CLOUD_ON || VISIT) return;
+  const me = ++pinRun;
+  CLOUD.pinOn.then(async on => {
+    if (!on || me !== pinRun) return;
+    if (code && !pinSet) { try { const r = await CLOUD.pinHas(code); if (me !== pinRun) return; if (r.pin) { pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} } else if (r.taken) box.dataset.taken = "1"; } catch (e) {} }
+    box.hidden = false;
+    if (pinSet) { box.innerHTML = `<p class="pinok">🔒 PIN set. On any phone: open your room, tap <b>Restore with PIN</b>, type it in.</p><button class="lnk" id="pinChg" type="button">Change PIN</button><div id="pinF"></div>`; $("pinChg").onclick = () => pinForm(true); return; }
+    box.innerHTML = box.dataset.taken ? `<p><b>This name already has a PIN</b> from another phone. Restore with that PIN below to bring that room here.</p>` : `<p><b>Set a 4-digit PIN.</b> Then your name and PIN bring this room back on any phone. No code to keep.</p><div id="pinF"></div>`;
+    if (!box.dataset.taken) pinForm(false);
+    const rf = document.createElement("div"); rf.innerHTML = `<form id="pinR" class="rcf"><input id="pinRI" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="On a new phone? Your PIN" maxlength="4"><button class="mini" type="submit">Restore with PIN</button></form><p id="pinRM"></p>`; box.appendChild(rf);
+    let confirmN = 0;
+    $("pinR").onsubmit = async e => { e.preventDefault(); const pin = $("pinRI").value.trim(); if (!/^\d{4}$/.test(pin)) { $("pinRM").textContent = "Type your 4-digit PIN."; return; }
+      if (st.own.length && !confirmN) { confirmN = 1; $("pinRM").textContent = "This replaces the room on this phone (" + st.own.length + " item" + (st.own.length === 1 ? "" : "s") + ") with your saved one. Tap Restore again to confirm."; return; }
+      $("pinRM").textContent = "Looking..."; try { await pinRestoreAs(handle, pin); } catch (err) { $("pinRM").textContent = pinMsg(err, handle); } };
+  });
+}
+function pinForm(change) {
+  const f = $("pinF"); if (!f) return;
+  f.innerHTML = `<form id="pinS" class="rcf"><input id="pinSI" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${change ? "New" : "Pick a"} 4-digit PIN" maxlength="4"><button class="mini go" type="submit">${code ? "Set PIN" : "Log room + set PIN"}</button></form><p id="pinSM"></p>`;
+  $("pinS").onsubmit = async e => { e.preventDefault(); const pin = $("pinSI").value.trim(), m = $("pinSM");
+    if (!pinOk(pin, bed)) { m.textContent = "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number."; return; }
+    m.textContent = "Saving...";
+    if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't reach the bunker. Try again in a minute."; return; }
+    try { await CLOUD.pinSet(code, pin); pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} ev(change ? "pin-change" : "pin-set"); renderPin(); }
+    catch (err) { m.textContent = err.status === 409 ? "This name already has a PIN from another phone. Restore with it instead." : err.status === 400 ? "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number." : "Couldn't reach the bunker. Try again in a minute."; } };
 }
 
 // "Don't lose your room" nudge (once a day, only for rooms not saved to the cloud)
@@ -421,7 +462,7 @@ async function cloudSaveNow() {
 }
 function showCode(first, gift) {
   const out = $("cloudOut"); out.hidden = false;
-  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Logged. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is your registry code, the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
+  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Logged. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is your registry code. Set a PIN below too: name + PIN is the easy way back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
   $("codeCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {} $("codeCopy").textContent = ok ? "Copied" : "Press and hold the code to copy"; };
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };

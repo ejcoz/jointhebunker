@@ -63,3 +63,8 @@ CREATE INDEX IF NOT EXISTS votes_cat ON votes(cat, choice);
 
 -- names Ethan has masked by hand after reviewing reports (Survivor B# on boards, room closed)
 CREATE TABLE IF NOT EXISTS hides (handle TEXT PRIMARY KEY, day TEXT);
+
+-- PIN recovery (30 Nov 2026): one PIN per name; extra working codes minted by PIN restores; per-network wrong-try counter
+CREATE TABLE IF NOT EXISTS pins (handle TEXT PRIMARY KEY, player TEXT NOT NULL, hash TEXT NOT NULL, fails INTEGER NOT NULL DEFAULT 0, lock_until INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS keys (id TEXT PRIMARY KEY, player TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS pinnet (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip, day));

@@ -5,7 +5,7 @@ const HIDE = new Set(["1.lanaisonesexcassbtc__", "1_sleepynigga", "903coon", "91
 // handles that never show by name on boards (crude, or a young age in the name). They show as "Survivor B#".
 const reported = new Set();   // names three different people reported (from the server)
 const hidden = h => HIDE.has(h) || reported.has(h) || /(20(09|1[0-7]))|(\d{2}\s?yo)/.test(h) || /(fuck|shit|nazi|rape|nigg|fag|cunt|dick|cock|porn|sex|hitler|kkk|pedo)/.test(h);
-const j = async (path, opt) => { const r = await fetch(API + path, opt); const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || "error"), { status: r.status }); return b; };
+const j = async (path, opt) => { const r = await fetch(API + path, opt); const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || "error"), { status: r.status, left: b.left, mins: b.mins }); return b; };
 const post = (path, body) => j(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const ready = Promise.resolve().then(() => fetch(API + "/hidden")).then(r => r.json()).then(b => { (b.hidden || []).forEach(x => reported.add(x)); }).catch(() => {});
 const voter = () => { try { let v = localStorage.getItem("bunkerVoter") || ""; if (!/^[A-Za-z0-9]{8,40}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); localStorage.setItem("bunkerVoter", v); } return v; } catch (e) { return ""; } };
@@ -22,6 +22,11 @@ window.BK_CLOUD = {
   score: (code, game, score, secs) => post("/score", { code, game, score, secs }),
   vote: (code, cat, choice) => post("/vote", { code, cat, choice }),
   votes: code => j("/votes" + (code ? "?code=" + encodeURIComponent(code) : "")),
+  // PIN recovery (30 Nov): pinOn is true once the Worker supports it, so nothing shows before it's deployed
+  pinOn: fetch(API + "/").then(r => r.json()).then(b => b.pin === true).catch(() => false),
+  pinSet: (code, pin) => post("/pin/set", { code, pin }),
+  pinHas: code => j("/pin/has?code=" + encodeURIComponent(code)),
+  pinRestore: (handle, pin) => post("/pin/restore", { handle, pin }),
   board: (kind, period, game) => { const q = "/board?kind=" + kind + "&period=" + period + (game ? "&game=" + game : ""); return j(q).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => j(q))); }, // one retry: phones on weak signal often drop the first try
 };
 })();

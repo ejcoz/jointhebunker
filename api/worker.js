@@ -17,6 +17,8 @@ const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", 
 const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); const s = [...r].map(b => ALPHA[b % 32]).join(""); return "BUNK-" + s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8, 12); };
 const normCode = c => { const s = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^BUNK/, ""); return s.length === 12 && [...s].every(ch => ALPHA.includes(ch)) ? "BUNK-" + s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8, 12) : null; };
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+// A save can have more than one working code: the original, plus one per PIN restore (table keys). pid() maps a code to its save.
+const pid = async (env, code) => { const h = await sha(code); const a = await env.DB.prepare("SELECT player FROM keys WHERE id=?").bind(h).first(); return a ? a.player : h; };
 const cleanHandle = h => String(h || "").toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "").slice(0, 40);
 const FLOORS = [[1, 10000], [10001, 20000], [20001, 30000], [30001, 40000], [40001, 70000], [70001, 85000], [85001, 99999]];
 const floorOf = b => { const i = FLOORS.findIndex(f => b >= f[0] && b <= f[1]); return i < 0 ? 0 : i + 1; };
@@ -37,7 +39,7 @@ async function save(req, env) {
   if (!st || !handle || !(bed >= 1 && bed <= 99999) || JSON.stringify(st).length > MAX_STATE) return J({ error: "bad state" }, 400, req);
   const now = Date.now(), d = day(now);
   let code = normCode(b.code), id, row = null, created = false;
-  if (code) { id = await sha(code); row = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first(); if (!row) return J({ error: "unknown code" }, 404, req); }
+  if (code) { id = await pid(env, code); row = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first(); if (!row) return J({ error: "unknown code" }, 404, req); }
   else { code = newCode(); id = await sha(code); created = true; }
   if (row && now - row.updated < MIN_GAP_MS) return J({ error: "slow down" }, 429, req);
   // coins earned are counted by the server: the rise in "earned", capped per day
@@ -57,7 +59,7 @@ async function save(req, env) {
 
 async function load(req, env, url) {
   const code = normCode(url.searchParams.get("code")); if (!code) return J({ error: "bad code" }, 400, req);
-  const row = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(await sha(code)).first();
+  const row = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(await pid(env, code)).first();
   if (!row) return J({ error: "unknown code" }, 404, req);
   return J({ handle: row.handle, bed: row.bed, state: JSON.parse(row.state) }, 200, req);
 }
@@ -67,7 +69,7 @@ async function score(req, env) {
   const code = normCode(b.code), game = String(b.game), sc = Math.floor(b.score), secs = Number(b.secs);
   if (!code || !(game in GAMES) || !(sc >= 0 && sc <= GAMES[game]) || !(secs >= 3)) return J({ error: "rejected" }, 400, req);
   if (sc / secs > (PTS_RATE[game] || 6)) return J({ error: "rejected" }, 400, req); // more than 6 coins (or the game's points rate) a second is not a human
-  const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
+  const id = await pid(env, code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
   await env.DB.prepare("INSERT INTO scores(player,game,day,best) VALUES(?,?,?,?) ON CONFLICT(player,game,day) DO UPDATE SET best=MAX(best,excluded.best)").bind(id, game, day(), sc).run();
   return J({ ok: true }, 200, req);
 }
@@ -93,7 +95,7 @@ async function board(req, env, url) {
 async function pub(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
   const code = normCode(b.code); if (!code) return J({ error: "bad code" }, 400, req);
-  const id = await sha(code), row = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(id).first();
+  const id = await pid(env, code), row = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(id).first();
   if (!row) return J({ error: "unknown code" }, 404, req);
   if (!b.on) { await env.DB.prepare("DELETE FROM pub WHERE player=?").bind(id).run(); return J({ ok: true, on: false }, 200, req); }
   const held = await env.DB.prepare("SELECT player FROM pub WHERE handle=?").bind(row.handle).first();
@@ -149,7 +151,7 @@ async function vote(req, env) {
   let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
   const code = normCode(b.code), cat = String(b.cat), choice = String(b.choice);
   if (!code || !VOTE_CATS.includes(cat) || !/^[a-z0-9-]{1,30}$/.test(choice)) return J({ error: "rejected" }, 400, req);
-  const id = await sha(code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
+  const id = await pid(env, code); if (!(await env.DB.prepare("SELECT 1 x FROM players WHERE id=?").bind(id).first())) return J({ error: "unknown code" }, 404, req);
   await env.DB.prepare("INSERT INTO votes(player,cat,choice,day) VALUES(?,?,?,?) ON CONFLICT(player,cat) DO UPDATE SET choice=excluded.choice,day=excluded.day").bind(id, cat, choice, day()).run();
   return J({ ok: true }, 200, req);
 }
@@ -157,8 +159,59 @@ async function votes(req, env, url) {
   const rows = (await env.DB.prepare("SELECT cat,choice,COUNT(*) n FROM votes GROUP BY cat,choice ORDER BY n DESC LIMIT 300").all()).results || [];
   const tally = {}; for (const r of rows) (tally[r.cat] = tally[r.cat] || {})[r.choice] = r.n;
   const code = normCode(url.searchParams.get("code")); let mine = {};
-  if (code) { const mr = (await env.DB.prepare("SELECT cat,choice FROM votes WHERE player=?").bind(await sha(code)).all()).results || []; for (const r of mr) mine[r.cat] = r.choice; }
+  if (code) { const mr = (await env.DB.prepare("SELECT cat,choice FROM votes WHERE player=?").bind(await pid(env, code)).all()).results || []; for (const r of mr) mine[r.cat] = r.choice; }
   return new Response(JSON.stringify({ tally, mine }), { headers: { "content-type": "application/json", "cache-control": code ? "no-store" : "public, max-age=30", ...cors(req) } });
+}
+
+// ---- PIN recovery: a 4-digit PIN tied to the name, so a room comes back on any phone with name + PIN (no code needed).
+// Only a salted hash of the PIN is stored. 5 wrong tries lock that name for 1 hour, 10 for 24 hours; one network gets 40 wrong tries a day.
+// The first save to set a PIN for a name owns it; only that save (its code) can change it. Ethan can clear a row in D1 (table pins) if a name was taken by someone else.
+const PIN_OK = (p, bed) => /^\d{4}$/.test(p) && !/^(\d)\1{3}$/.test(p) && !["1234", "4321", "0123", "3210", "2580", "1212", "6969"].includes(p) && p !== String(bed).slice(-4).padStart(4, "0");
+const pinHash = (env, handle, p) => sha("pin1:" + handle + ":" + p + ":" + (env.PIN_PEPPER || ""));
+async function pinSet(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const code = normCode(b.code), p = String(b.pin || ""); if (!code) return J({ error: "bad code" }, 400, req);
+  const id = await pid(env, code), row = await env.DB.prepare("SELECT handle,bed FROM players WHERE id=?").bind(id).first();
+  if (!row) return J({ error: "unknown code" }, 404, req);
+  if (!PIN_OK(p, row.bed)) return J({ error: "weak pin" }, 400, req);
+  const held = await env.DB.prepare("SELECT player FROM pins WHERE handle=?").bind(row.handle).first();
+  if (held && held.player !== id) return J({ error: "taken" }, 409, req);
+  await env.DB.prepare("INSERT INTO pins(handle,player,hash,fails,lock_until,updated) VALUES(?,?,?,0,0,?) ON CONFLICT(handle) DO UPDATE SET hash=excluded.hash,fails=0,lock_until=0,updated=excluded.updated").bind(row.handle, id, await pinHash(env, row.handle, p), Date.now()).run();
+  return J({ ok: true, pin: true }, 200, req);
+}
+async function pinRestore(req, env) {
+  let b; try { b = await req.json(); } catch { return J({ error: "bad json" }, 400, req); }
+  const handle = cleanHandle(b.handle), p = String(b.pin || ""), now = Date.now(), d = day(now);
+  if (!handle || !/^\d{4}$/.test(p)) return J({ error: "bad pin" }, 400, req);
+  const ip = await sha("ip:" + (req.headers.get("cf-connecting-ip") || "") + ":" + d);
+  const net = await env.DB.prepare("SELECT n FROM pinnet WHERE ip=? AND day=?").bind(ip, d).first();
+  if (net && net.n >= 40) return J({ error: "slow down" }, 429, req);
+  const row = await env.DB.prepare("SELECT player,hash,fails,lock_until FROM pins WHERE handle=?").bind(handle).first();
+  if (!row) return J({ error: "no pin" }, 404, req);
+  if (row.lock_until > now) return J({ error: "locked", mins: Math.ceil((row.lock_until - now) / 60000) }, 429, req);
+  if (row.hash !== await pinHash(env, handle, p)) {
+    const f = row.fails + 1, lock = f >= 10 ? now + 864e5 : f % 5 === 0 ? now + 36e5 : 0;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE pins SET fails=?, lock_until=? WHERE handle=?").bind(f, lock, handle),
+      env.DB.prepare("INSERT INTO pinnet(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1").bind(ip, d),
+    ]);
+    return J({ error: lock ? "locked" : "wrong pin", left: lock ? 0 : 5 - (f % 5), mins: lock ? Math.ceil((lock - now) / 60000) : 0 }, lock ? 429 : 403, req);
+  }
+  const pl = await env.DB.prepare("SELECT handle,bed,state FROM players WHERE id=?").bind(row.player).first();
+  if (!pl) return J({ error: "no pin" }, 404, req);
+  const code = newCode();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO keys(id,player,created) VALUES(?,?,?)").bind(await sha(code), row.player, now),
+    env.DB.prepare("UPDATE pins SET fails=0, lock_until=0 WHERE handle=?").bind(handle),
+  ]);
+  return J({ code, handle: pl.handle, bed: pl.bed, state: JSON.parse(pl.state) }, 200, req);
+}
+async function pinHas(req, env, url) {
+  const code = normCode(url.searchParams.get("code")); if (!code) return J({ error: "bad code" }, 400, req);
+  const id = await pid(env, code), row = await env.DB.prepare("SELECT handle FROM players WHERE id=?").bind(id).first();
+  if (!row) return J({ error: "unknown code" }, 404, req);
+  const p = await env.DB.prepare("SELECT player FROM pins WHERE handle=?").bind(row.handle).first();
+  return J({ pin: !!p && p.player === id, taken: !!p && p.player !== id }, 200, req);
 }
 
 export default {
@@ -178,7 +231,10 @@ export default {
       if (url.pathname === "/hidden" && req.method === "GET") return await hiddenList(req, env);
       if (url.pathname === "/vote" && req.method === "POST") return await vote(req, env);
       if (url.pathname === "/votes" && req.method === "GET") return await votes(req, env, url);
-      return J({ ok: true, service: "bunker-api" }, 200, req);
+      if (url.pathname === "/pin/set" && req.method === "POST") return await pinSet(req, env);
+      if (url.pathname === "/pin/restore" && req.method === "POST") return await pinRestore(req, env);
+      if (url.pathname === "/pin/has" && req.method === "GET") return await pinHas(req, env, url);
+      return J({ ok: true, service: "bunker-api", pin: true }, 200, req);
     } catch (e) { return J({ error: "server" }, 500, req); }
   },
 };
