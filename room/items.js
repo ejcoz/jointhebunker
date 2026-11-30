@@ -18,7 +18,7 @@ const SLOTS = {
   wallA2: { n: "Second poster", box: [136, 78, 46, 56] },
   corner2: { n: "Right corner", box: [228, 196, 72, 110] },
   bedtop: { n: "On the bed", box: [150, 120, 62, 60] },
-  desk: { n: "Desk", box: [196, 262, 104, 136] }
+  desk: { n: "Desk", box: [224, 210, 76, 96] }
 };
 const SECOND = { wallA: "wallA2", corner: "corner2", top: "bedtop" };
 const CATS = [["crate", "Today"], ["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
