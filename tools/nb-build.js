@@ -1,5 +1,5 @@
 const fs=require('fs');global.window={};
-try{global.fetch=()=>{}}catch(e){}
+try{global.fetch=()=>new Promise(()=>{})}catch(e){}
 eval(fs.readFileSync('/home/claude/jointhebunker/room/cloud.js','utf8'));
 const hid=window.BK_CLOUD.hidden;
 const roster=JSON.parse(fs.readFileSync('roster.json'));

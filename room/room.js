@@ -28,12 +28,31 @@ window.addEventListener("hashchange", () => location.reload());
 const app = $("app");
 // ---------- cloud save: a recovery code is the only key (no accounts) ----------
 const CLOUD = window.BK_CLOUD;
+const GUEST_CAP = 300; // most coins a guest can bank before moving in (added once, to a brand-new room)
 // preview switch: the cloud boxes only show with &cloud=1 in the link (remembered on this device) until we turn them on for everyone
 const CLOUD_ON = (() => { try { if (qs.get("cloud") === "1") localStorage.setItem("bunkerCloud", "1"); if (qs.get("cloud") === "0") localStorage.removeItem("bunkerCloud"); return !!localStorage.getItem("bunkerCloud") || window.BK_CLOUD_PUBLIC === true; } catch (e) { return window.BK_CLOUD_PUBLIC === true; } })();
+// one confirm box for both report buttons: nothing is sent until the player taps "Report"
+const askReport = (name, onYes) => { const old = document.getElementById("repAsk"); if (old) old.remove();
+  const w = document.createElement("div"); w.id = "repAsk"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
+  w.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:24px";
+  w.innerHTML = `<div style="background:#16140f;border:2px solid #f2c230;border-radius:18px;max-width:340px;width:100%;padding:22px 20px;text-align:center;font-family:inherit;color:#eee">
+    <p style="margin:0 0 6px;font-size:20px;font-weight:700">Report @${esc(name)}?</p>
+    <p style="margin:0 0 18px;font-size:14px;opacity:.8">Only report names that are rude or unsafe. A real person checks every report.</p>
+    <div style="display:flex;gap:10px;justify-content:center"><button type="button" id="repNo" style="flex:1;padding:12px;border-radius:12px;border:2px solid #f2c230;background:none;color:#f2c230;font:inherit;font-weight:700">Cancel</button>
+    <button type="button" id="repYes" style="flex:1;padding:12px;border-radius:12px;border:0;background:#ff3b3b;color:#fff;font:inherit;font-weight:700">Report</button></div></div>`;
+  document.body.appendChild(w); const close = () => w.remove();
+  w.onclick = e => { if (e.target === w) close(); }; w.querySelector("#repNo").onclick = close;
+  w.querySelector("#repYes").onclick = () => { close(); onYes(); }; w.querySelector("#repNo").focus(); };
 const normCode = c => { const t = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^BUNK/, ""); return t.length === 12 ? "BUNK-" + t.slice(0, 4) + "-" + t.slice(4, 8) + "-" + t.slice(8) : ""; };
 const restoreWith = async raw => {
   const c = normCode(raw); if (!c) throw new Error("That code doesn't look right.");
-  const r = await CLOUD.load(c), s = r.state || {};
+  applyRestore(await CLOUD.load(c), c);
+};
+const pinOk = (p, b) => /^\d{4}$/.test(p) && !/^(\d)\1{3}$/.test(p) && !["1234", "4321", "0123", "3210", "2580", "1212", "6969"].includes(p) && p !== String(b || "").slice(-4).padStart(4, "0");
+const pinMsg = (e, h) => !e || !e.status ? "Couldn't reach the bunker. Try again in a minute." : e.status === 404 ? "No PIN is set for @" + h + " yet. Set one from the phone your room is on." : e.status === 429 ? "Too many wrong tries. Try again in " + (e.mins || 60) + " minutes." : e.status === 403 ? "Wrong PIN." + (e.left ? " " + e.left + " tr" + (e.left === 1 ? "y" : "ies") + " left before a 1-hour lock." : "") : "That PIN didn't work.";
+const pinRestoreAs = async (h, pin) => { const r = await CLOUD.pinRestore(h, pin); try { localStorage.setItem("bunkerPin:" + r.handle, "1"); } catch (e) {} ev("pin-restore"); applyRestore(r, r.code); };
+const applyRestore = (r, c) => {
+  const s = r.state || {};
   try {
     localStorage.setItem("bunkerRoom:" + r.handle, JSON.stringify(s)); localStorage.setItem("bunkerCode:" + r.handle, c);
     localStorage.setItem("bunkerHandle", r.handle); localStorage.setItem("bunkerRoomUrl", "/room/#h=" + encodeURIComponent(r.handle) + "&b=" + r.bed);
@@ -58,13 +77,13 @@ const openBoards = (k0, g0) => {
     <div id="bl"><p>Loading...</p></div>`;
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
     if ($("bv")) $("bv").addEventListener("click", () => { ov.remove(); });
-    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; }); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
+    ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { if (!rp.disabled) askReport(rp.dataset.r, () => CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; })); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };
     try {
       await CLOUD.ready; const r = await CLOUD.board(kind, period, kind === "game" ? game + "_p" : ""), box = $("bl");
       if (!r.rows.length) { box.innerHTML = `<p>No scores yet. Log your room in the Registry, play a game, and be the first.</p>`; return; }
       box.innerHTML = `<ol class="rank">${r.rows.map(x => kind === "floors"
         ? `<li><span>${esc(LEVELS[x.floor - 1][0])} · ${esc(LEVELS[x.floor - 1][1])}</span><b>${fmt(x.v)}</b></li>`
-        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)}${SUPPLY_ON ? supBadge(x.t) : ""} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : ""}</li>`).join("")}</ol>`;
+        : `<li${x.handle === handle ? ` class="me"` : ""}><span>${nm(x)}${SUPPLY_ON ? supBadge(x.t) : ""} <em>bed ${fmt(x.bed)}</em></span><b>${fmt(x.v)}</b>${x.handle !== handle && !CLOUD.hidden(x.handle) ? `<button class="rep" type="button" data-r="${esc(x.handle)}" aria-label="Report this name" title="Report this name">⚑</button>` : `<i class="rep" aria-hidden="true" style="visibility:hidden;font-style:normal">⚑</i>`}</li>` /* same-width spacer so scores line up on your own row and hidden names */).join("")}</ol>`;
     } catch (e) { $("bl").innerHTML = `<p>Couldn't reach the bunker. Try again in a minute.</p>`; }
   };
   draw2();
@@ -73,39 +92,56 @@ if (!handle || !L) {
   try { const ru = localStorage.getItem("bunkerRoomUrl"); if (ru && ru.includes("#h=")) { location.replace(ru); return; } } catch (e) {}
   document.body.classList.add("nodock");
   const PV = `<svg class="pv" viewBox="0 0 320 150" aria-hidden="true"><rect width="320" height="150" fill="#3f3c30"/><rect y="104" width="320" height="46" fill="#2b2820"/><rect x="0" y="102" width="320" height="4" fill="#121210"/><rect x="26" y="40" width="96" height="14" rx="3" fill="#6e6a56" stroke="#121210" stroke-width="2"/><rect x="26" y="74" width="96" height="30" rx="4" fill="#b8352b" stroke="#121210" stroke-width="2"/><rect x="26" y="66" width="30" height="12" rx="5" fill="#e9e3cf" stroke="#121210" stroke-width="2"/><rect x="30" y="40" width="4" height="64" fill="#121210"/><rect x="114" y="40" width="4" height="64" fill="#121210"/><rect x="150" y="26" width="64" height="44" fill="#1d2a3a" stroke="#121210" stroke-width="3"/><g fill="#ffc23a"><circle cx="164" cy="40" r="2"/><circle cx="186" cy="52" r="2"/><circle cx="200" cy="38" r="2.4"/><circle cx="174" cy="60" r="1.6"/></g><path d="M244 28 v22" stroke="#121210" stroke-width="2"/><path d="M230 52 h28 l-4 -14 h-20z" fill="#f2c230" stroke="#121210" stroke-width="2"/><ellipse cx="244" cy="112" rx="40" ry="6" fill="#ffc23a" opacity=".16"/><g transform="translate(250 96)"><ellipse cx="0" cy="6" rx="22" ry="10" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><circle cx="19" cy="0" r="9" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.5"/><path d="M13 -6 l2 -8 l6 6z M23 -8 l6 -6 l1 8z" fill="#e08a3a" stroke="#5a2e0e" stroke-width="1.2"/><path d="M-22 8 q-12 -2 -8 -12" stroke="#9a4e16" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`;
-  app.innerHTML = `<div class="lock"><div class="k">JOIN THE BUNKER</div><h1>OPEN <b>YOUR ROOM</b></h1>${PV}<p class="pvc">Decorate it, get a pet, and climb the boards. Coins come from playing.</p><p>Type your Instagram username to move in.</p>
-  <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form>
+  // No room on this device: open straight onto the games (Ethan, 29 Nov: games first, no gate). Coins bank on this device; the end-of-game prompt moves people in.
+  const gbest = (() => { try { return JSON.parse(localStorage.getItem("bunkerGuestBest")) || {}; } catch (e) { return {}; } })();
+  const gbank = () => { try { return parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; } catch (e) { return 0; } };
+  const gcards = () => GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${gbest[g.id] ? "Best: " + gbest[g.id] + " coins" : "Not played yet"}</em></button>`).join("");
+  app.innerHTML = `<div class="lock arcade"><div class="k">JOIN THE BUNKER</div><h1>PLAY <b>&amp; EARN COINS</b></h1><p class="pvc">Tap a game. Coins you earn go into your room when you move in.</p>
+  <p class="gbank" id="gbank"${gbank() ? "" : " hidden"}>Coins waiting for your room: <b id="gbankN">${gbank()}</b></p>
+  <div id="ggrid" class="games">${gcards()}</div>
+  <div class="movein"><p>Have a bed? Type your Instagram username to open your room.</p>
+  <form id="go" class="goform"><span>@</span><input id="gu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Go</button></form></div>
   <p class="try"><button class="btn" id="seeBoards" type="button">See the leaderboards</button></p>
-  <p class="try"><button class="btn" id="tryBtn" type="button">Try a quick game first</button><small>35 seconds. Any coins you earn go into your room.</small></p>
   <p class="fine">Can't find your name? Follow @jointhebunker and check back after the next Transmission.</p>
-  <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p></div>`;
+  <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p>
+  <div id="gpin" hidden><p class="fine"><a href="#" id="gpLink">New phone? Get your room back with your name and PIN</a></p><form id="gpForm" class="goform" hidden><span>@</span><input id="gpU" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><input id="gpP" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="PIN" maxlength="4" style="max-width:76px"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="gpMsg"></p></div></div>`;
   ev("room-gate-view");
   $("rcLink").onclick = e => { e.preventDefault(); $("rcForm").hidden = false; $("rcIn").focus(); };
+  if (CLOUD && CLOUD_ON) CLOUD.pinOn.then(on => { if (on && $("gpin")) $("gpin").hidden = false; });
+  $("gpLink").onclick = e => { e.preventDefault(); $("gpForm").hidden = false; $("gpU").focus(); };
+  $("gpForm").onsubmit = async e => { e.preventDefault(); const h = $("gpU").value.trim().toLowerCase().replace(/^@+/, ""), pin = $("gpP").value.trim(); if (!h || !/^\d{4}$/.test(pin)) { $("gpMsg").textContent = "Type your username and your 4-digit PIN."; return; } $("gpMsg").textContent = "Looking..."; try { await pinRestoreAs(h, pin); } catch (err) { $("gpMsg").textContent = pinMsg(err, h); } };
   $("rcForm").onsubmit = async e => { e.preventDefault(); $("rcMsg").textContent = "Looking..."; try { await restoreWith($("rcIn").value); } catch (err) { $("rcMsg").textContent = restoreMsg(err); } };
   $("go").onsubmit = e => { e.preventDefault(); const u = $("gu").value.trim().replace(/^@+/, ""); if (u) { ev("room-gate-go"); location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; } };
   // guest game: one free run of Patch the Pipes before typing a username. Coins are held on this device and added to the room on its first open.
   let gStop = null;
   const guestEnd = () => { if (gStop) { gStop(); gStop = null; } $("game").classList.remove("on"); document.body.classList.remove("gameopen"); };
-  const guestPlay = () => {
-    const gm = GAMES.find(g => g.id === "pipes"); if (!gm) return; const GE = $("game");
+  let gLast = "pipes";
+  const guestPlay = id => {
+    if (typeof id !== "string") id = gLast; gLast = id;
+    const gm = GAMES.find(g => g.id === id); if (!gm) return; const GE = $("game");
     GE.classList.remove("done"); GE.classList.add("on"); document.body.classList.add("gameopen");
     $("gname").textContent = gm.n.toUpperCase(); $("gmsg").innerHTML = `<span class="gd">${gm.d}</span>`; $("gflood").style.width = "0";
     const svg = $("gsvg"); svg.onpointerdown = svg.onpointermove = null; svg.innerHTML = ""; const gl = $("glive"); gl.className = "glive"; gl.textContent = "COINS 0";
-    ev("guest-game-start");
+    ev("guest-game-start"); ev("guest-" + id + "-start");
     gStop = gm.start({ svg, hud: t => $("ghud").textContent = t, bar: p => $("gflood").style.width = Math.min(100, p) + "%", live: n => { gl.textContent = "COINS " + Math.max(0, Math.round(n)); },
       end: (coins, line) => {
         coins = Math.min(60, Math.max(0, Math.round(coins))); gl.textContent = ""; GE.classList.add("done"); gStop = null;
-        try { const prev = parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; if (coins > prev) localStorage.setItem("bunkerGuest", String(coins)); } catch (e) {}
-        ev("guest-game-done");
-        $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline">Type your @ to move in. Your coins are waiting.</div><div class="row"><button class="btn go" id="ggc" type="button">Claim my room</button><button class="btn" id="gga" type="button">Again</button></div>`;
-        $("ggc").onclick = () => { ev("guest-claim-tap"); guestEnd(); $("gu").focus(); }; $("gga").onclick = guestPlay;
+        let bank = gbank();
+        try { bank = Math.min(GUEST_CAP, bank + coins); localStorage.setItem("bunkerGuest", String(bank)); if (coins > (gbest[id] || 0)) { gbest[id] = coins; localStorage.setItem("bunkerGuestBest", JSON.stringify(gbest)); } } catch (e) {}
+        ev("guest-game-done"); ev("guest-" + id + "-done");
+        $("gmsg").innerHTML = `<b>+${coins} COINS</b>${esc(line)}<div class="sline">${bank} coins waiting. Move in to keep them, decorate your room and get on the leaderboards.</div><form class="goform" id="ggf"><span>@</span><input id="ggu" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><button class="btn go" type="submit">Move in</button></form><div class="row"><button class="btn" id="gga" type="button">Play again</button><button class="btn" id="ggm" type="button">More games</button></div>`;
+        $("ggf").onsubmit = e => { e.preventDefault(); const u = $("ggu").value.trim().replace(/^@+/, ""); if (u) { ev("guest-claim-go"); location.href = "/?u=" + encodeURIComponent(u) + "&go=room"; } };
+        $("gga").onclick = () => guestPlay(id); $("ggm").onclick = () => { guestEnd(); redraw(); };
       } });
   };
-  $("tryBtn").onclick = guestPlay;
+  try { const tp = document.querySelector('.tabs [data-t="play"]'), tr = document.querySelector('.tabs [data-t="room"]'); if (tp && tr) { tp.classList.add("on"); tr.classList.remove("on"); tr.removeAttribute("aria-current"); } } catch (e) {}
+  const redraw = () => { $("ggrid").innerHTML = gcards(); const b = gbank(); $("gbank").hidden = !b; $("gbankN").textContent = b; };
+  $("ggrid").onclick = e => { const b = e.target.closest("[data-g]"); if (b) guestPlay(b.dataset.g); };
+  window.BK_OPENPLAY = () => { ev("gate-play-tab"); try { $("ggrid").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }; // Play tab here: the games are already on screen
   window.BK_OPENBOARDS = () => { if (!document.querySelector(".boardov")) openBoards(); };
   $("seeBoards").onclick = () => { ev("gate-boards-open"); openBoards(); };
   try { if (sessionStorage.getItem("bunkerOpenBoards")) { sessionStorage.removeItem("bunkerOpenBoards"); if (CLOUD_ON) setTimeout(() => openBoards(), 200); } } catch (e) {}
-  $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); };
+  $("gquit").onclick = () => { ev("guest-game-quit"); guestEnd(); redraw(); };
   $("mute").onclick = () => { window.BK_MUTE = !window.BK_MUTE; $("mute").textContent = window.BK_MUTE ? "Sound off" : "Sound on"; };
   return;
 }
@@ -120,7 +156,7 @@ try {
     st.eq = s.eq || {}; if (s.on) for (const x of s.on) { const id = MIG[x] || x; if (BY[id]) st.eq[BY[id].slot] = id; }
   }
 } catch (e) {}
-try { const gc = Math.min(60, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
+try { const gc = Math.min(GUEST_CAP, parseInt(localStorage.getItem("bunkerGuest"), 10) || 0); if (gc > 0 && !st.earned && !st.own.length) { st.coins += gc; st.earned += gc; localStorage.removeItem("bunkerGuest"); localStorage.setItem(KEY, JSON.stringify(st)); ev("guest-claimed"); } } catch (e) {}
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 // ---------- Supply Line: supporter tier for this room (the server decides; this is only a cached copy) ----------
 const STORE_URL = "https://shop.jointhebunker.com/collections/all";
@@ -272,7 +308,15 @@ function draw() {
   { const i2 = worn("bedtop"); if (i2) a(`<g transform="translate(54 -70)">${i2.draw(o)}</g>`); }
   a(`<rect x="18" y="206" width="208" height="12" fill="#1b1a15"/>`);
   if (!it("locker")) a(`<rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/>`);
-  it("top"); it("corner"); { const i2 = worn("corner2"); if (i2) a(`<g transform="translate(220 0)">${i2.draw(o)}</g>`); } it("desk");
+  it("top");
+  // corners (29 Nov): the left one stands on the floor by the bunk's leg instead of floating at the very front. The gap right of the bunk, against the back wall, goes to
+  // the Quartermaster's desk if there is one, otherwise to the right-corner item. Whatever doesn't get the gap keeps the front-right spot. If the pet lives there
+  // (tank, cage or bird stand), nothing moves into the gap.
+  { const i1 = worn("corner"); if (i1) a(`<g transform="translate(2 -42)">${i1.draw(o)}</g>`); }
+  { const i2 = worn("corner2"), dk = worn("desk"), busy = pet && ["bird", "rodent", "snake", "lizard", "turtle"].includes(pet[0]);
+    const back = (x, s, ox, oy, svg) => `<g transform="translate(${x} 301) scale(${s}) translate(${-ox} ${-oy})">${svg}</g>`;
+    if (i2) a(!busy && !dk ? back(262, .92, 36, 374, i2.draw(o)) : `<g transform="translate(220 0)">${i2.draw(o)}</g>`);
+    if (dk) a(!busy ? back(263, .72, 246, 397, dk.draw(o)) : dk.draw(o)); }
   // pet
   const petAt = W.length;
   if (pet) {
@@ -322,7 +366,7 @@ if (VISIT) {
       let liked = false; try { liked = !!localStorage.getItem("bunkerLiked:" + handle); } catch (e) {}
       let n = r.likes || 0;
       $("vmsg").textContent = pet ? "Welcome in. Say hi to the bunkmate." : "Welcome in.";
-      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}<button class="lnk" id="vRep" type="button">Report this name</button>`; $("vRep").onclick = async () => { try { await CLOUD.report(handle); $("vRep").textContent = "Reported. Thank you."; $("vRep").disabled = true; ev("report-name"); } catch (e) { $("vRep").textContent = "Couldn't send. Try again."; } }; if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
+      const paint = () => { $("vrow").innerHTML = `<button class="mini go" id="vLike" type="button" ${liked || !voter ? "disabled" : ""}>${liked ? "Nice room ✓" : "Nice room"} · ${n}</button> ${bedLink}<button class="lnk" id="vRep" type="button">Report this name</button>`; $("vRep").onclick = () => askReport(handle, async () => { try { await CLOUD.report(handle); $("vRep").textContent = "Reported. Thank you."; $("vRep").disabled = true; ev("report-name"); } catch (e) { $("vRep").textContent = "Couldn't send. Try again."; } }); if (!liked && voter) $("vLike").onclick = async () => { try { const x = await CLOUD.like(handle, voter); n = x.likes; liked = true; try { localStorage.setItem("bunkerLiked:" + handle, "1"); } catch (e) {} ev("room-like"); paint(); } catch (e) {} }; };
       paint();
     } catch (e) { $("vmsg").textContent = "This room isn't open to visitors."; $("vrow").innerHTML = bedLink; }
   })();
@@ -341,6 +385,7 @@ ${pet ? mate : PETASK}
 ${SUPPLY_ON ? `<div class="savebox supbox" id="supply"></div>` : ""}
 <div class="savebox nbox" id="nbox" hidden><b id="nbT">YOUR FLOOR</b><div class="nstrip" id="nstrip"></div><small>Tap a neighbour to see their bed. Gold ones have their room open.</small></div>
 <div class="savebox" id="cloud"><b>LOG YOUR ROOM</b><p id="cloudP"></p><div id="cloudRow"></div><div id="cloudOut" hidden></div>
+<div id="pinBox" hidden></div>
 <form id="rcForm2" class="rcf"${CLOUD_ON ? "" : " hidden"}><input id="rcIn2" autocapitalize="characters" spellcheck="false" placeholder="Have a code? BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="mini" type="submit">Restore</button></form><p id="rcMsg2"></p>
 <button class="lnk" id="saveBtn" type="button">Older way: save a room link</button><div id="saveOut" hidden><input id="saveLink" readonly><p id="saveMsg"></p></div></div>
 <div class="hint" id="hint"><b>How it works</b><ol><li><b>Play</b> a game to earn coins.</li><li>Open the <b>Catalogue</b> and tap anything to try it on.</li><li>Buy it. It stays in your room.</li></ol><button id="hintX" type="button" aria-label="Got it">Got it</button></div>
@@ -375,6 +420,36 @@ function renderCloud() {
     row.innerHTML = `<button class="mini go" id="cloudSave" type="button">Log my room</button>`;
     $("cloudSave").onclick = () => cloudSaveNow();
   }
+  renderPin();
+}
+// PIN: set one (needs a logged room; logging happens first if needed) or restore with one on this phone
+let pinSet = false, pinRun = 0; try { pinSet = !!localStorage.getItem("bunkerPin:" + handle); } catch (e) {}
+function renderPin() {
+  const box = $("pinBox"); if (!box || !CLOUD || !CLOUD_ON || VISIT) return;
+  const me = ++pinRun;
+  CLOUD.pinOn.then(async on => {
+    if (!on || me !== pinRun) return;
+    if (code && !pinSet) { try { const r = await CLOUD.pinHas(code); if (me !== pinRun) return; if (r.pin) { pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} } else if (r.taken) box.dataset.taken = "1"; } catch (e) {} }
+    box.hidden = false;
+    if (pinSet) { box.innerHTML = `<p class="pinok">🔒 PIN set. On any phone: open your room, tap <b>Restore with PIN</b>, type it in.</p><button class="lnk" id="pinChg" type="button">Change PIN</button><div id="pinF"></div>`; $("pinChg").onclick = () => pinForm(true); return; }
+    box.innerHTML = box.dataset.taken ? `<p><b>Your main room is on another phone.</b> That room has more progress under this name, so the PIN is set from there. Already set one? Restore with it below.</p>` : `<p><b>Set a 4-digit PIN.</b> Then your name and PIN bring this room back on any phone. No code to keep.</p><div id="pinF"></div>`;
+    if (!box.dataset.taken) pinForm(false);
+    const rf = document.createElement("div"); rf.innerHTML = `<form id="pinR" class="rcf"><input id="pinRI" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="On a new phone? Your PIN" maxlength="4"><button class="mini" type="submit">Restore with PIN</button></form><p id="pinRM"></p>`; box.appendChild(rf);
+    let confirmN = 0;
+    $("pinR").onsubmit = async e => { e.preventDefault(); const pin = $("pinRI").value.trim(); if (!/^\d{4}$/.test(pin)) { $("pinRM").textContent = "Type your 4-digit PIN."; return; }
+      if (st.own.length && !confirmN) { confirmN = 1; $("pinRM").textContent = "This replaces the room on this phone (" + st.own.length + " item" + (st.own.length === 1 ? "" : "s") + ") with your saved one. Tap Restore again to confirm."; return; }
+      $("pinRM").textContent = "Looking..."; try { await pinRestoreAs(handle, pin); } catch (err) { $("pinRM").textContent = pinMsg(err, handle); } };
+  });
+}
+function pinForm(change) {
+  const f = $("pinF"); if (!f) return;
+  f.innerHTML = `<form id="pinS" class="rcf"><input id="pinSI" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${change ? "New" : "Pick a"} 4-digit PIN" maxlength="4"><button class="mini go" type="submit">${code ? "Set PIN" : "Log room + set PIN"}</button></form><p id="pinSM"></p>`;
+  $("pinS").onsubmit = async e => { e.preventDefault(); const pin = $("pinSI").value.trim(), m = $("pinSM");
+    if (!pinOk(pin, bed)) { m.textContent = "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number."; return; }
+    m.textContent = "Saving...";
+    if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't reach the bunker. Try again in a minute."; return; }
+    try { await CLOUD.pinSet(code, pin); pinSet = true; try { localStorage.setItem("bunkerPin:" + handle, "1"); } catch (e) {} ev(change ? "pin-change" : "pin-set"); renderPin(); }
+    catch (err) { m.textContent = err.status === 409 ? "Your main room (the one with the most progress under this name) is on another phone. Set the PIN there, or restore with it here." : err.status === 400 ? "Pick 4 digits that are hard to guess: not 1234, 1111 or your bed number." : "Couldn't reach the bunker. Try again in a minute."; } };
 }
 
 // "Don't lose your room" nudge (once a day, only for rooms not saved to the cloud)
@@ -405,7 +480,7 @@ async function cloudSaveNow() {
 }
 function showCode(first, gift) {
   const out = $("cloudOut"); out.hidden = false;
-  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Logged. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is your registry code, the only way to get your room back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
+  out.innerHTML = `<div class="code" id="codeTxt">${esc(code)}</div><p>${first ? "Logged. " + (gift ? "You also got a Registry tag for your locker. " : "") : ""}Write this down or keep it in Notes. It is your registry code. Set a PIN below too: name + PIN is the easy way back on another phone. Don't share it: anyone with it can use your room.</p><button class="mini" id="codeCopy" type="button">Copy code</button>`;
   $("codeCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {} $("codeCopy").textContent = ok ? "Copied" : "Press and hold the code to copy"; };
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };

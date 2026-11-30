@@ -10,13 +10,13 @@ const SLOTS = {
   top: { n: "On the locker", box: [112, 200, 62, 56] },
   locker: { n: "Footlocker", box: [64, 246, 108, 58] },
   rug: { n: "Rug", box: [30, 312, 204, 54] },
-  corner: { n: "Corner", box: [4, 270, 66, 126] },
+  corner: { n: "Corner", box: [4, 252, 66, 126] },
   petbed: { n: "Pet bed", box: [90, 300, 160, 70] },
   pettoy: { n: "Pet toy", box: [190, 336, 50, 40] },
   pethat: { n: "Pet hat", box: [130, 150, 80, 50] },
   // second spots: the same items, shown in another place (wallA2 = small frame beside the lamp, corner2 = right corner, bedtop = sitting on the bed)
   wallA2: { n: "Second poster", box: [136, 78, 46, 56] },
-  corner2: { n: "Right corner", box: [230, 270, 66, 126] },
+  corner2: { n: "Right corner", box: [228, 196, 72, 110] },
   bedtop: { n: "On the bed", box: [150, 120, 62, 60] },
   desk: { n: "Desk", box: [196, 262, 104, 136] }
 };

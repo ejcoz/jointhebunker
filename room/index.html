@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><script>if(location.protocol==="http:"&&/jointhebunker\.com$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash)</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your room · Join the Bunker</title>
 <meta name="description" content="Your room in the bunker. Play, earn coins, fix it up, meet your bunkmate.">
 <script>try{if(location.search)history.replaceState(null,"",location.pathname+"#"+location.search.slice(1))}catch(e){}</script>
-<script>window.goatcounter={no_onload:true};window.gcQ=[];window.gcEv=n=>{try{if(window.goatcounter.count)window.goatcounter.count({path:n,title:n,event:true});else gcQ.push(n)}catch(e){}};</script>
+<script>window.goatcounter={no_onload:true};window.gcQ=[];window.gcEv=n=>{try{if(window.goatcounter.count)window.goatcounter.count({path:n,title:n,event:true});else gcQ.push(n)}catch(e){}};window.gcErrN=0;addEventListener("error",e=>{if(gcErrN++>2)return;var m=String(e.message||"").replace(/[^a-z0-9 ]/gi,"").trim().slice(0,48).replace(/ +/g,"-");gcEv("js-err-room-L"+(e.lineno||0)+"-"+m)});addEventListener("unhandledrejection",e=>{if(gcErrN++>2)return;gcEv("js-rej-room-"+String((e.reason&&e.reason.message)||e.reason||"").replace(/[^a-z0-9 ]/gi,"").trim().slice(0,48).replace(/ +/g,"-"))});</script>
 <script data-goatcounter="https://jointhebunker.goatcounter.com/count" async src="//gc.zgo.at/count.js" onload="try{goatcounter.count({path:location.pathname});gcQ.splice(0).forEach(gcEv)}catch(e){}"></script>
 <style>
 @font-face{font-family:Anton;src:url(/scene/fonts/Anton-Regular.ttf);font-display:swap}
@@ -148,6 +148,7 @@ body.sheetopen main>*:not(.roomwrap):not(.top),body.sheetopen #dock{display:none
 body.gameopen .tabs{display:none}
 .goform[hidden]{display:none}.lock .pv{display:block;width:100%;max-width:340px;margin:14px auto 6px;border-radius:14px;box-shadow:0 10px 30px #0008}.lock .pvc{font-size:13px;color:var(--muted);margin:2px 0 14px}.lock .try{margin-top:6px}.lock .try small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .lock{padding-top:60px}
+.arcade{padding-top:24px;text-align:left}.arcade .k,.arcade h1,.arcade .pvc,.arcade .gbank{text-align:center}.arcade .games{margin:14px 0}.gbank{color:var(--gold);font-size:14px}.movein{margin:18px 0 6px;text-align:center}.movein p{margin:0 0 8px}.arcade .try,.arcade .fine{text-align:center}#gmsg .goform{margin:10px auto 6px;max-width:320px}
 .tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 .savebox .code{font:600 20px/1.2 Fredoka,sans-serif;letter-spacing:.06em;color:var(--gold);background:#0e0d0a;border:1px dashed var(--gold);border-radius:8px;padding:10px;margin:10px 0;text-align:center;user-select:all}
 .rep{background:none;border:0;color:#7d735a;font-size:14px;padding:2px 6px;margin-left:6px;cursor:pointer}.rep:disabled{font-size:11px}
@@ -174,6 +175,7 @@ body.gameopen .tabs{display:none}
 .ci{position:relative}.ci .wk{position:absolute;top:8px;left:8px;background:var(--gold);color:#15100a;font:700 9px Inter,sans-serif;letter-spacing:.06em;padding:2px 6px;border-radius:6px}
 #dock button.fresh{position:relative}#dock button.fresh::after{content:"NEW";position:absolute;top:2px;right:6px;background:var(--red);color:#fff;font:700 9px Inter,sans-serif;padding:1px 5px;border-radius:6px}
 .keepb{position:fixed;left:12px;right:12px;bottom:86px;z-index:40;background:#1b1a15;border:1.5px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #000a;font-size:13.5px;color:#d8cfb6}.keepb p{margin:0 0 10px}.keepb b{color:var(--gold)}.keepb div{display:flex;gap:8px}.keepb .btn{flex:1}
+#pinBox{margin-top:12px;padding-top:10px;border-top:1px dashed #4a3a22}#pinBox p{margin:6px 0}.pinok{color:var(--gold)}.rcf{display:flex;gap:8px;margin-top:10px}.rcf input{flex:1;margin:0}.savebox #cloudRow{margin-bottom:2px}
 .rcf{display:flex;gap:8px;margin-top:10px}
 .sbdg{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;font:400 11px Anton,sans-serif;letter-spacing:.06em;vertical-align:2px;background:#3a372c;color:#d8cfb6;border:1px solid #6e6a56}.sbdg.qm{background:#3a2606;color:#ffc23a;border-color:#ba7517}
 .supbox .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.supbox a.mini{text-decoration:none;display:inline-block}
@@ -208,7 +210,7 @@ body.gameopen .tabs{display:none}
   <div class="gmsg" id="gmsg"></div>
   <div class="gfoot"><button id="gquit" type="button">← Quit</button><button id="mute" type="button">Sound on</button></div>
 </div></div>
-<script src="cloud.js"></script><script src="vote.js"></script><script src="pets.js"></script><script src="items.js"></script><script src="games.js"></script><script src="room.js"></script>
+<script src="cloud.js?v=pin1130b"></script><script src="vote.js?v=pin1130b"></script><script src="pets.js?v=pin1130b"></script><script src="items.js?v=pin1130b"></script><script src="games.js?v=pin1130b"></script><script src="room.js?v=repask1"></script>
 <nav class="tabs" aria-label="Site">
   <a href="/" data-t="bed"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M3 14h18M7 9V6"/></svg>My bed</a>
   <a href="/room/" data-t="room" id="navRoom" class="on" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M14 12h.01"/></svg>My room</a>
@@ -220,6 +222,7 @@ body.gameopen .tabs{display:none}
 <script>(()=>{const t=document.querySelector('.tabs [data-t="play"]');if(!t)return;
 t.addEventListener('click',e=>{const b=document.querySelector('#dock [data-d="play"]');
 if(b&&document.getElementById('room')){e.preventDefault();b.click();return;}
+if(window.BK_OPENPLAY){e.preventDefault();window.BK_OPENPLAY();return;}
 try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
 <script>(()=>{const s=document.getElementById("dockSlot"),d=document.getElementById("dock");if(s&&d)s.replaceWith(d);
 const pb=document.querySelector('#dock [data-d="play"]');let go=null;try{go=sessionStorage.getItem("bunkerOpenPlay");if(document.getElementById("room"))sessionStorage.removeItem("bunkerOpenPlay")}catch(e){}

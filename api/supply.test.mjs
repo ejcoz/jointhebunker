@@ -60,6 +60,20 @@ await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
 eq((await call('/supply/redeem','POST',JSON.stringify({ code:s3.code, conf:'CARACONF4', email:'c@c.co' })))[1].num, 3, 'num not reused');
 // order number alone is not enough
 eq((await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'1001', email:'buyer@example.com' })))[0], 400, 'order number rejected');
+// PIN restore (30 Nov): a second working code (keys table) must claim and show the same supporter as the original code
+const shaHex = t => crypto.createHash('sha256').update(t).digest('hex');
+const [, s4] = await call('/save','POST',JSON.stringify({ handle:'dana', bed:777, state:{ coins:0, own:[], eq:{}, best:{}, earned:0 } }));
+const ALT = 'BUNK-AAAA-BBBB-CCCC';
+db.prepare('INSERT INTO keys(id,player,created) VALUES(?,?,?)').run(shaHex(ALT), shaHex(s4.code), Date.now());
+const o5 = { id: 9005, name: '#1005', confirmation_number: 'DANACONF5', email: 'd@d.co', line_items: [{ product_id: 10480690692394, quantity: 1 }] }; raw = JSON.stringify(o5);
+await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
+[st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:ALT, conf:'DANACONF5', email:'d@d.co' }));
+eq([st, r.num, r.tier], [200, 4, 'sup'], 'redeem with a PIN-restored code');
+eq((await call('/supply/me?code='+ALT))[1], { num:4, tier:'sup' }, 'me with a PIN-restored code');
+eq((await call('/supply/me?code='+s4.code))[1], { num:4, tier:'sup' }, 'me with the original code');
+// hidden names are left out of the boards, and supporter tags still show for the rest
+db.prepare("INSERT INTO hides(handle,day) VALUES('bob','2026-11-30')").run();
+eq((await call('/board?kind=coins&period=all'))[1].rows.map(x=>x.handle).includes('bob'), false, 'hidden name left off board');
 // rate limit
 let last; for (let i=0;i<10;i++) last = (await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'NOPENOPE1', email:'z@z.co' })))[0];
 eq(last, 429, 'rate limit');
