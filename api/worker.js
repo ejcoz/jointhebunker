@@ -87,7 +87,7 @@ async function score(req, env) {
   return J({ ok: true }, 200, req);
 }
 
-async function board(req, env, url) {
+/* 1 Dec: boards and vote tallies were ~88% of database reads. Keep each answer for 60 s in this isolate's memory and hand the same copy to everyone who asks in that minute (the Cache API does nothing on workers.dev). CORS headers are added per request. */ const MEMO = new Map(); const memoJSON = async (req, key, fn) => { const now = Date.now(), h = MEMO.get(key); let v = h && now - h.t < 60000 ? h.v : null; if (!v) { const r = await fn(); v = { s: r.status, b: await r.text() }; if (r.status === 200) { MEMO.set(key, { t: now, v }); if (MEMO.size > 300) MEMO.delete(MEMO.keys().next().value); } } return new Response(v.b, { status: v.s, headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...cors(req) } }); }; async function board(req, env, url) {
   const kind = url.searchParams.get("kind") || "game", period = url.searchParams.get("period") || "week";
   const since = period === "today" ? day() : period === "week" ? day(Date.now() - 6 * 864e5) : "0000-00-00";
   let rows;
@@ -294,7 +294,7 @@ export default {
       if (url.pathname === "/save" && req.method === "POST") return await save(req, env);
       if (url.pathname === "/load" && req.method === "GET") return await load(req, env, url);
       if (url.pathname === "/score" && req.method === "POST") return await score(req, env);
-      if (url.pathname === "/board" && req.method === "GET") return await board(req, env, url);
+      if (url.pathname === "/board" && req.method === "GET") return await memoJSON(req, "b:" + url.search, () => board(req, env, url));
       if (url.pathname === "/pub" && req.method === "POST") return await pub(req, env);
       if (url.pathname === "/visit" && req.method === "GET") return await visit(req, env, url);
       if (url.pathname === "/pubs" && req.method === "GET") return await pubs(req, env, url);
@@ -302,7 +302,7 @@ export default {
       if (url.pathname === "/report" && req.method === "POST") return await report(req, env);
       if (url.pathname === "/hidden" && req.method === "GET") return await hiddenList(req, env);
       if (url.pathname === "/vote" && req.method === "POST") return await vote(req, env);
-      if (url.pathname === "/votes" && req.method === "GET") return await votes(req, env, url);
+      if (url.pathname === "/votes" && req.method === "GET") return url.searchParams.get("code") ? await votes(req, env, url) : await memoJSON(req, "votes", () => votes(req, env, url));
       if (url.pathname === "/pin/set" && req.method === "POST") return await pinSet(req, env);
       if (url.pathname === "/pin/restore" && req.method === "POST") return await pinRestore(req, env);
       if (url.pathname === "/pin/has" && req.method === "GET") return await pinHas(req, env, url);

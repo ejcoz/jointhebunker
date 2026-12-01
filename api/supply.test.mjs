@@ -73,7 +73,7 @@ eq((await call('/supply/me?code='+ALT))[1], { num:4, tier:'sup' }, 'me with a PI
 eq((await call('/supply/me?code='+s4.code))[1], { num:4, tier:'sup' }, 'me with the original code');
 // hidden names are left out of the boards, and supporter tags still show for the rest
 db.prepare("INSERT INTO hides(handle,day) VALUES('bob','2026-11-30')").run();
-eq((await call('/board?kind=coins&period=all'))[1].rows.map(x=>x.handle).includes('bob'), false, 'hidden name left off board');
+eq((await call('/board?kind=coins&period=all&fresh=1') /* boards are kept 60 s, so a new hide shows within a minute; a different URL skips the kept copy */)[1].rows.map(x=>x.handle).includes('bob'), false, 'hidden name left off board');
 // rate limit
 let last; for (let i=0;i<10;i++) last = (await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'NOPENOPE1', email:'z@z.co' })))[0];
 eq(last, 429, 'rate limit');
