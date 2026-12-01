@@ -29,10 +29,11 @@ const SLOTS = {
   locker2: { n: "Footlocker, bay 2", box: [64, 246, 108, 58] },
   rug2: { n: "Rug, bay 2", box: [30, 312, 204, 54] },
   corner3: { n: "Left corner, bay 2", box: [4, 252, 66, 126] },
-  corner4: { n: "Right corner, bay 2", box: [228, 196, 72, 110] }
+  corner4: { n: "Right corner, bay 2", box: [228, 196, 72, 110] },
+  plate2: { n: "Plate, bay 2", box: [170, 70, 122, 64] }
 };
 const SECOND = { wallA: "wallA2", corner: "corner2", top: "bedtop" };
-const EXTRA = { lights: ["lights2"], wallA: ["wallA3", "wallA4"], wallB: ["wallB2"], top: ["top2"], locker: ["locker2"], rug: ["rug2"], corner: ["corner3", "corner4"] };
+const EXTRA = { lights: ["lights2"], wallA: ["wallA3", "wallA4"], wallB: ["wallB2"], top: ["top2"], locker: ["locker2"], rug: ["rug2"], corner: ["corner3", "corner4"], plate: ["plate2"] };
 const CATS = [["crate", "Today"], ["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
 const I = [];
 const add = (id, n, c, slot, cat, d, draw, x = {}) => I.push(Object.assign({ id, n, c, slot, cat, d, draw }, x));
@@ -241,7 +242,7 @@ add("blanket-ltd-royal", "Royal blanket", 480, "blanket", "bed", "Purple and gol
 // The glow filters and gradients they use (nb1, nb2, nspill, pgl, gth, tvc) live once in the room's main <defs> (room.js draw()), not in each item.
 const SHOPU = h => "https://shop.jointhebunker.com/products/" + h;
 add("req-neon", "Neon bed plate", 0, "plate", "wall", "Your bed number and name in neon. Replaces the yellow plate.", o => {
-  const bt = "BED " + (o.bed || 0).toLocaleString("en-US"), hT = "@" + (o.handle || "you"), hs = hT.length > 14 ? `textLength="88" lengthAdjust="spacingAndGlyphs"` : "";
+  const bt = o.top || "BED " + (o.bed || 0).toLocaleString("en-US"), hT = "@" + (o.handle || "you"), hs = hT.length > 14 ? `textLength="88" lengthAdjust="spacingAndGlyphs"` : "";
   const tx = (y, sz, w, col, f, ex = "") => `<text x="231" y="${y}" text-anchor="middle" ${ex} ${f ? `filter="url(#${f})"` : ""} style="font:${w} ${sz}px ${w === 400 ? "Anton" : "Inter"},sans-serif;fill:${col};letter-spacing:.04em">`;
   const e = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   return `<ellipse class="nspill" cx="231" cy="102" rx="96" ry="58" fill="url(#nspill)"/><rect x="178" y="78" width="106" height="48" rx="6" fill="#0e0c14" stroke="#121210" stroke-width="1.5"/><rect x="181" y="81" width="100" height="42" rx="5" fill="none" stroke="#3ff2ff" stroke-width="1.2" opacity=".55" filter="url(#nb2)"/><rect x="181" y="81" width="100" height="42" rx="5" fill="none" stroke="#c9fbff" stroke-width=".6"/>` +
