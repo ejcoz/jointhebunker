@@ -12,7 +12,7 @@ const voter = () => { try { let v = localStorage.getItem("bunkerVoter") || ""; i
 // Supply Line (supporter tags): off for everyone until launch. Preview on one device with ?supply=1 (?supply=0 turns it off).
 window.BK_SUPPLY_PUBLIC = true;
 // Supply Line room items (neon plate, Live TV, blanket, pillow) in the shop's Supply Line tab. Off until launch; preview on one device with ?req=1 (req=0 to stop).
-window.BK_REQ_PUBLIC = false;
+window.BK_REQ_PUBLIC = true;
 const reqOn = (() => { try { const q = new URLSearchParams(location.search + "&" + location.hash.slice(1)); if (q.get("req") === "1") localStorage.setItem("bunkerReqPreview", "1"); if (q.get("req") === "0") localStorage.removeItem("bunkerReqPreview"); return !!localStorage.getItem("bunkerReqPreview") || window.BK_REQ_PUBLIC === true; } catch (e) { return false; } })();
 const supplyOn = (() => { try { const q = new URLSearchParams(location.search + "&" + location.hash.slice(1)); if (q.get("supply") === "1") localStorage.setItem("bunkerSupplyPreview", "1"); if (q.get("supply") === "0") localStorage.removeItem("bunkerSupplyPreview"); return !!localStorage.getItem("bunkerSupplyPreview") || window.BK_SUPPLY_PUBLIC === true; } catch (e) { return false; } })();
 window.BK_CLOUD_PUBLIC = true; // cloud save + leaderboards on for everyone (28 Nov)
