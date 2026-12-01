@@ -42,7 +42,7 @@ await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
 [st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'BOBCONF33', email:'b@b.co' }));
 eq([st, r.num], [200, 2], 'bob num 2');
 // me + ledger + board tier
-eq((await call('/supply/me?code='+A))[1], { num:1, tier:'qm' }, 'me');
+eq((await call('/supply/me?code='+A))[1], { num:1, tier:'qm', items:[] }, 'me');
 eq((await call('/supply/ledger'))[1].rows.map(x=>[x.num,x.handle,x.tier]), [[1,'alice','qm'],[2,'bob','sup']], 'ledger');
 db.prepare("UPDATE daily SET gained=50").run();
 eq((await call('/board?kind=coins&period=all'))[1].rows.map(x=>[x.handle,x.t]).sort(), [['alice','qm'],['bob','sup']], 'board tier');
@@ -69,11 +69,58 @@ const o5 = { id: 9005, name: '#1005', confirmation_number: 'DANACONF5', email: '
 await call('/shop/paid','POST',raw,{ 'x-shopify-hmac-sha256':sign(raw) });
 [st, r] = await call('/supply/redeem','POST',JSON.stringify({ code:ALT, conf:'DANACONF5', email:'d@d.co' }));
 eq([st, r.num, r.tier], [200, 4, 'sup'], 'redeem with a PIN-restored code');
-eq((await call('/supply/me?code='+ALT))[1], { num:4, tier:'sup' }, 'me with a PIN-restored code');
-eq((await call('/supply/me?code='+s4.code))[1], { num:4, tier:'sup' }, 'me with the original code');
+eq((await call('/supply/me?code='+ALT))[1], { num:4, tier:'sup', items:[] }, 'me with a PIN-restored code');
+eq((await call('/supply/me?code='+s4.code))[1], { num:4, tier:'sup', items:[] }, 'me with the original code');
 // hidden names are left out of the boards, and supporter tags still show for the rest
 db.prepare("INSERT INTO hides(handle,day) VALUES('bob','2026-11-30')").run();
 eq((await call('/board?kind=coins&period=all&fresh=1') /* boards are kept 60 s, so a new hide shows within a minute; a different URL skips the kept copy */)[1].rows.map(x=>x.handle).includes('bob'), false, 'hidden name left off board');
+// ---- Supply Line room items (1 Dec) ----
+const PILLOW = 10484824736042, BLANKET = 10484840890666, TV = 10484854817066, QMP = 10480691904810;
+const newRoom = async (h, b) => (await call('/save','POST',JSON.stringify({ handle:h, bed:b, state:{ coins:0, own:[], eq:{}, best:{}, earned:0 } })))[1].code;
+const paid = async o => { const rw = JSON.stringify(o); return (await call('/shop/paid','POST',rw,{ 'x-shopify-hmac-sha256':sign(rw) }))[0]; };
+const claim = async (code, conf, email) => call('/supply/redeem','POST',JSON.stringify({ code, conf, email }));
+// items-only order: stored, claimed without a pack
+const E = await newRoom('eve', 5000);
+eq(await paid({ id: 9101, name:'#1101', confirmation_number:'EVEPILLOW1', email:'e@e.co', line_items:[{ product_id: PILLOW, quantity:1 }] }), 200, 'item order stored');
+eq(db.prepare("SELECT item,qty,used FROM order_items WHERE order_id='9101'").all().map(x=>({...x})), [{ item:'req-pillow', qty:1, used:0 }], 'order_items row');
+[st, r] = await claim(E, 'EVEPILLOW1', 'e@e.co');
+eq([st, r.tier, r.got, r.items], [200, null, ['req-pillow'], ['req-pillow']], 'claim item only');
+eq((await call('/supply/me?code='+E))[1], { items:['req-pillow'] }, 'me for a non-supporter lists items');
+eq((await claim(E, 'EVEPILLOW1', 'e@e.co'))[1].error, 'used', 'same order again is used');
+// a second pillow order for eve: she already owns it, so it stays unclaimed for another room
+await paid({ id: 9102, name:'#1102', confirmation_number:'EVEPILLOW2', email:'e@e.co', line_items:[{ product_id: PILLOW, quantity:1 }] });
+eq((await claim(E, 'EVEPILLOW2', 'e@e.co'))[1].error, 'already', 'owned item not claimed twice');
+const G = await newRoom('gina', 6000);
+eq((await claim(G, 'EVEPILLOW2', 'e@e.co'))[1].got, ['req-pillow'], 'gift: another room claims the spare');
+// mixed order: Quartermaster + two items, all in one claim
+const F = await newRoom('frank', 7000);
+await paid({ id: 9103, name:'#1103', confirmation_number:'FRANKMIX3', email:'f@f.co', line_items:[{ product_id: QMP, quantity:1 }, { product_id: TV, quantity:1 }, { product_id: BLANKET, quantity:1 }] });
+[st, r] = await claim(F, 'FRANKMIX3', 'f@f.co');
+eq([st, r.tier, r.got.sort()], [200, 'qm', ['req-blanket','req-tv']], 'mixed QM + items');
+// an existing Quartermaster buys an item later (the old code said "already")
+await paid({ id: 9104, name:'#1104', confirmation_number:'ALICEPIL4', email:'a@a.co', line_items:[{ product_id: PILLOW, quantity:1 }] });
+[st, r] = await claim(A, 'ALICEPIL4', 'a@a.co');
+eq([st, r.tier, r.num, r.got, r.upgraded], [200, 'qm', 1, ['req-pillow'], false], 'QM buys an item later');
+// frank's pillow from a separate order, then cancel the mixed order: only that order's items (and badge) go
+await paid({ id: 9105, name:'#1105', confirmation_number:'FRANKPIL5', email:'f@f.co', line_items:[{ product_id: PILLOW, quantity:1 }] });
+await claim(F, 'FRANKPIL5', 'f@f.co');
+const cx = JSON.stringify({ id: 9103 }); await call('/shop/cancelled','POST',cx,{ 'x-shopify-hmac-sha256':sign(cx) });
+eq((await call('/supply/me?code='+F))[1], { items:['req-pillow'] }, 'cancel revokes only that order');
+// PIN-restored code claims items for the same room
+await paid({ id: 9106, name:'#1106', confirmation_number:'DANATV006', email:'d@d.co', line_items:[{ product_id: TV, quantity:1 }] });
+eq((await claim(ALT, 'DANATV006', 'd@d.co'))[1].got, ['req-tv'], 'item claim with a PIN-restored code');
+eq((await call('/supply/me?code='+s4.code))[1].items, ['req-tv'], 'original code sees the item');
+// public copy only shows paid items the room has
+const H = await newRoom('harry', 8000);
+db.prepare('UPDATE players SET updated=0').run();
+await call('/save','POST',JSON.stringify({ code:H, handle:'harry', bed:8000, state:{ coins:0, own:[], eq:{ plate:'req-neon', rug:'rug-x' }, best:{}, earned:0 } }));
+await call('/save','POST',JSON.stringify({ code:E, handle:'eve', bed:5000, state:{ coins:0, own:[], eq:{ pillow:'req-pillow', top:'req-tv' }, best:{}, earned:0 } }));
+await call('/pub','POST',JSON.stringify({ code:H, on:true })); await call('/pub','POST',JSON.stringify({ code:E, on:true }));
+eq((await call('/visit?handle=harry'))[1].eq, { rug:'rug-x' }, 'unpaid neon hidden from visitors');
+eq((await call('/visit?handle=eve'))[1].eq, { pillow:'req-pillow' }, 'paid pillow shown, unpaid TV hidden');
+// an order with nothing we sell is ignored
+eq(await paid({ id: 9107, name:'#1107', confirmation_number:'NOTHING07', email:'n@n.co', line_items:[{ product_id: 999, quantity:1 }] }), 200, 'other product ok');
+eq(db.prepare("SELECT COUNT(*) n FROM supply_orders WHERE order_id='9107'").get().n, 0, 'other product not stored');
 // rate limit
 let last; for (let i=0;i<10;i++) last = (await call('/supply/redeem','POST',JSON.stringify({ code:B, conf:'NOPENOPE1', email:'z@z.co' })))[0];
 eq(last, 429, 'rate limit');
