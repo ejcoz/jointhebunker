@@ -298,10 +298,11 @@ const spotsOf = i => GRP(i).flat();
 const isBay = s => /\d$/.test(s) && s !== "wallA2" && s !== "corner2";
 const isFree = s => !st.eq[s] || !BY[st.eq[s]];
 const place = i => spotsOf(i).find(s => st.eq[s] === i.id) || null;
-const freeSpot = i => spotsOf(i).find(isFree) || i.slot;
+let bayView = 0;
+// when Bay 2 is on screen, a new item goes to (and is previewed in) a Bay 2 spot if it has one, so you see it where you're looking
+const freeSpot = i => { if (bayView && EXTRA[i.slot]) { const b = EXTRA[i.slot]; return b.find(isFree) || b[0]; } return spotsOf(i).find(isFree) || i.slot; };
 const grpLabel = g => isBay(g[0]) ? "Bay 2" : SLOTS[g[0]].n;
 const grpTarget = g => g.find(isFree) || g[0];
-let bayView = 0;
 function view(n) { bayView = n ? 1 : 0; const r = $("room"); if (r) { r.setAttribute("viewBox", bayView ? "300 0 300 400" : "0 0 300 400"); const c = $("vbr"); if (c) c.setAttribute("x", bayView ? 300 : 0); } document.querySelectorAll(".baynav button").forEach(b => b.classList.toggle("on", +b.dataset.v === bayView)); if (bayView) { try { localStorage.setItem("bunkerBaySeen", "1"); } catch (e) {} document.querySelectorAll(".baynav .nw").forEach(e => e.remove()); } }
 const worn = slot => { if (preview && pvSlot === slot) return BY[preview]; const id = st.eq[slot]; return id && BY[id] ? BY[id] : null; };
 const HEAD = { cat: [186, 150], dog: [186, 302], bird: [264, 192], rabbit: [209, 300], rodent: [264, 280], critter: [218, 312], fish: [96, 222], snake: [258, 262], lizard: [258, 262], turtle: [258, 262] };
