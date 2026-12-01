@@ -691,7 +691,7 @@ if (TEST) {
 const sheet = $("cat");
 let cat = "all", sel = null;
 function thumb(i) {
-  const [x, y, w, hh] = SLOTS[i.slot].box;
+  const [x, y, w, hh] = i.tb || SLOTS[i.slot].box;   // tb: an item bigger than its spot's box (the Quartermaster's desk) frames itself
   let inner = i.draw({ lvl, supNum });
   if (i.slot === "petbed") inner = cushion(i, 180, 336, 44, 12);
   if (i.slot === "pethat") inner = crown(170, 180);
