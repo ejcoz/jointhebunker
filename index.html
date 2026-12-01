@@ -342,7 +342,7 @@ try{sessionStorage.setItem('bunkerOpenPlay','1')}catch(x){}});})();</script>
   const squash = s => s.replace(/[._]/g, "");
   const NEAR = new Map(); for (const k of KNOWN) { const q = squash(k); if (!NEAR.has(q)) NEAR.set(q, k); }
   // Manual moves (Ethan-approved, 30 Nov 2026). Only bedFor() reads this, so nobody else's bed is recalculated; the new bed is reserved.
-  const MOVED = {"amorales145":"10003r"};
+  const MOVED = {"amorales145":"10003r","kalealaniho":"71016r"};  // kalealaniho: B2 bed 11,347 to the armory, bed 71,016, for her birthday (1 Dec)
   const RESERVED = new Set([0, 48143, 100000, ...Object.values(MOVED).map(v => parseInt(v, 10))]);
   const TAKEN = new Set(RESERVED);
   for (const v of Object.values(CLAIMED)) TAKEN.add(parseInt(v, 10));

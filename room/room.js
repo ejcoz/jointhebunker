@@ -311,6 +311,9 @@ const freeSpot = i => { if (bayView && EXTRA[i.slot]) { const b = EXTRA[i.slot];
 const grpLabel = g => isBay(g[0]) ? "Bay 2" : SLOTS[g[0]].n;
 const grpTarget = g => g.find(isFree) || g[0];
 function view(n) { bayView = n ? 1 : 0; const r = $("room"); if (r) { r.setAttribute("viewBox", bayView ? "300 0 300 400" : "0 0 300 400"); const c = $("vbr"); if (c) c.setAttribute("x", bayView ? 300 : 0); } document.querySelectorAll(".baynav button").forEach(b => b.classList.toggle("on", +b.dataset.v === bayView)); if (bayView) { try { localStorage.setItem("bunkerBaySeen", "1"); } catch (e) {} document.querySelectorAll(".baynav .nw").forEach(e => e.remove()); } }
+// one-off gifts Ethan hands out (birthdays and the like). Given once: if they take it out of their room it stays in their stuff and isn't put back.
+const GIFT_FOR = { kalealaniho: ["top-gift-cake"] };
+if (!VISIT && GIFT_FOR[handle]) { st.gifted = st.gifted || []; let g = false; for (const id of GIFT_FOR[handle]) if (BY[id] && !st.gifted.includes(id)) { st.gifted.push(id); if (!st.own.includes(id)) st.own.push(id); const sp = freeSpot(BY[id]); if (isFree(sp)) st.eq[sp] = id; g = true; } if (g) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} } }
 const worn = slot => { if (preview && pvSlot === slot) return BY[preview]; const id = st.eq[slot]; return id && BY[id] ? BY[id] : null; };
 const HEAD = { cat: [186, 150], dog: [186, 302], bird: [264, 192], rabbit: [209, 300], rodent: [264, 280], critter: [218, 312], fish: [96, 222], snake: [258, 262], lizard: [258, 262], turtle: [258, 262] };
 function crown(x, y) { return `<g transform="translate(${x} ${y})"><path d="M-10 0 l-2 -12 l6 6 l6 -10 l6 10 l6 -6 l-2 12z" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.2"/><circle cx="0" cy="-12" r="1.8" fill="#ff3b3b"/></g>`; }
