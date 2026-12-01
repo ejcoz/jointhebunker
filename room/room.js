@@ -64,6 +64,9 @@ const restoreMsg = e => e && e.status === 404 ? "No room found for that code." :
 const SUPPLY_ON = !!(CLOUD && CLOUD.supplyOn);
 const TIER_N = { sup: "Supplier", qm: "Quartermaster" };
 const supBadge = t => t && TIER_N[t] ? `<span class="sbdg ${t}" title="${TIER_N[t]}">${t === "qm" ? "QM" : "SUP"}</span>` : "";
+// a line on the boards for players without a badge (SUP is declared further down and may not exist yet on the sign-in screen)
+const boardPitch = () => { if (!SUPPLY_ON || !handle) return ""; let has = false; try { has = !!(SUP && SUP.tier); } catch (e) {} if (has) return "";
+  return `<a class="bsl" id="bsl" href="https://shop.jointhebunker.com/collections/all" target="_blank" rel="noopener"><span class="sbdg sup">SUP</span><span class="sbdg qm">QM</span><span>Get a badge by your name on every board. Cosmetic only.</span><i>See packs</i></a>`; };
 const openBoards = (k0, g0) => {
   ev("board-open");
   let kind = k0 || "coins", period = "week", game = g0 || GAMES[0].id;
@@ -74,7 +77,8 @@ const openBoards = (k0, g0) => {
     ov.innerHTML = `<div class="bh"><b>LEADERBOARDS</b><span class="hbtns">${SUPPLY_ON ? `<a class="mini" href="/ledger/" id="bled">Supply Ledger</a>` : ""}${handle ? `<button class="mini go" data-vote="" id="bv" type="button">Vote</button>` : ""}<button class="mini" id="bx" type="button">Done</button></span></div>
     <div class="bt">${kinds.map(k => `<button class="mini${(k[0] === kind || k[0] === "g:" + game && kind === "game") ? " go" : ""}" data-k="${k[0]}" type="button">${esc(k[1])}</button>`).join("")}</div>
     <div class="bt">${periods.map(k => `<button class="mini${k[0] === period ? " go" : ""}" data-p="${k[0]}" type="button">${k[1]}</button>`).join("")}</div>
-    <div id="bl"><p>Loading...</p></div>`;
+    ${boardPitch()}<div id="bl"><p>Loading...</p></div>`;
+    if ($("bsl")) $("bsl").onclick = () => ev("supply-get-tap-board");
     $("bx").onclick = () => { ov.remove(); document.body.classList.remove("gameopen"); };
     if ($("bv")) $("bv").addEventListener("click", () => { ov.remove(); });
     ov.onclick = e => { const rp = e.target.closest("[data-r]"); if (rp) { if (!rp.disabled) askReport(rp.dataset.r, () => CLOUD.report(rp.dataset.r).then(() => { rp.textContent = "Reported"; rp.disabled = true; ev("report-name"); }).catch(() => { rp.textContent = "Try again"; })); return; } const k = e.target.closest("[data-k]"), p = e.target.closest("[data-p]"); if (k) { const v = k.dataset.k; if (v.startsWith("g:")) { kind = "game"; game = v.slice(2); } else kind = v; draw2(); } if (p) { period = p.dataset.p; draw2(); } };

@@ -96,6 +96,7 @@ body.nodock #dock{display:none}
 #cbar{display:flex;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #4a3a22;min-height:58px}
 .cbt{flex:1;font-size:13px;color:var(--muted)}.cbt b{display:block;color:var(--ink);font:600 15px Fredoka,sans-serif}.cbt small{font-size:12px}
 .cb{font:600 15px Fredoka,sans-serif;border-radius:12px;padding:10px 14px;border:2px solid #8a8670;background:#2e2c24;color:var(--ink)}
+.bsl{display:flex;align-items:center;gap:6px;margin:8px 0;padding:8px 10px;border:1.5px solid var(--gold);border-radius:10px;background:#1b1a15;color:#d8cfb6;font-size:12.5px;text-decoration:none}.bsl .sbdg{margin-left:0}.bsl span:last-of-type{flex:1}.bsl i{font:600 12px Fredoka,sans-serif;font-style:normal;background:var(--gold);color:#15100a;border-radius:9px;padding:5px 9px;white-space:nowrap}
 .slt{display:flex;align-items:center;gap:10px;background:#1b1a15;border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:13px;color:#d8cfb6;cursor:pointer}.slt b{font:400 16px Anton,sans-serif;letter-spacing:.06em;color:var(--gold)}.slt span{flex:1}.slt i{font:600 12px Fredoka,sans-serif;font-style:normal;background:var(--gold);color:#15100a;border-radius:10px;padding:6px 10px;white-space:nowrap}
 #tabs button.sl{border-color:var(--gold);color:var(--gold)}#tabs button.sl.on{color:#15100a}
 .supp{background:#1b1a15;border:1.5px solid var(--gold);border-radius:12px;padding:12px;font-size:13px;color:#d8cfb6}.supp .sph{font:400 20px Anton,sans-serif;letter-spacing:.06em;color:var(--gold)}.supp p{margin:6px 0 10px}
@@ -219,7 +220,7 @@ body.gameopen .tabs{display:none}
   <div class="gmsg" id="gmsg"></div>
   <div class="gfoot"><button id="gquit" type="button">← Quit</button><button id="mute" type="button">Sound on</button></div>
 </div></div>
-<script src="cloud.js?v=supply1130"></script><script src="vote.js?v=pin1130b"></script><script src="pets.js?v=pin1130b"></script><script src="items.js?v=bay1201"></script><script src="games.js?v=pin1130b"></script><script src="room.js?v=slshop1201"></script>
+<script src="cloud.js?v=supply1130"></script><script src="vote.js?v=pin1130b"></script><script src="pets.js?v=pin1130b"></script><script src="items.js?v=bay1201"></script><script src="games.js?v=pin1130b"></script><script src="room.js?v=slboard1201"></script>
 <nav class="tabs" aria-label="Site">
   <a href="/" data-t="bed"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M3 14h18M7 9V6"/></svg>My bed</a>
   <a href="/room/" data-t="room" id="navRoom" class="on" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M14 12h.01"/></svg>My room</a>
