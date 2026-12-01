@@ -698,20 +698,39 @@ const fmtLeft = n => { const h = Math.floor(n / 3600), m = Math.floor(n % 3600 /
 let crTimer = null;
 function crTick() { clearInterval(crTimer); const t = () => { const e = $("crT"); if (!e) { clearInterval(crTimer); return; } e.textContent = "New stock in " + fmtLeft(crateLeft()); }; t(); crTimer = setInterval(t, 1000); }
 function crateDot() { let seen = ""; try { seen = localStorage.getItem("bunkerCrateSeen") || ""; } catch (e) {} const b = document.querySelector('#dock button[data-d="cat"]'); if (b) b.classList.toggle("fresh", seen !== String(crateFor(CSHIFT).day)); }
+function supplyPanel() {
+  const qmThumb = id => BY[id] ? thumb(BY[id]) : "";
+  const upg = SUP && SUP.tier === "sup";
+  $("grid").innerHTML = `<div class="supp" style="grid-column:1/-1">
+<b class="sph">SUPPLY LINE</b>
+<p>${upg ? `You're a Supplier <b>#${fmt(SUP.num)}</b>. Upgrade to Quartermaster and keep your number.` : "Help keep the bunker running. It's a one-time pack, and everything in it is cosmetic."}</p>
+<div class="spt"><div><span class="sbdg sup">SUP</span><b>Supplier</b><small>A crate badge by your name on the boards, and a numbered spot on the Supply Ledger for good.</small></div>
+<div><span class="sbdg qm">QM</span><b>Quartermaster</b><small>A gold badge, a highlighted Ledger spot, and two room items only Quartermasters have.</small></div></div>
+<div class="spi"><div class="ci">${qmThumb("desk-qm")}<span class="cn">Quartermaster's desk</span><span class="cp">Quartermaster only</span></div><div class="ci">${qmThumb("wall-qm-ledger")}<span class="cn">Ledger board</span><span class="cp">Quartermaster only</span></div></div>
+<div class="row"><button class="cb" id="spClaim" type="button">Already bought one? Claim it</button></div>
+<small class="spn">Real money, one time, and the price shows at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
+  $("spClaim").onclick = () => { ev("supply-claim-tap-shop"); closeSheets(); setTimeout(() => { const e = $("supply"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); };
+}
 function renderCat() {
   const CS = crateFor(CSHIFT), inCrate = i => CS.daily.includes(i.id) || i.id === CS.weekly;
   const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)) && (!i.gift || st.own.includes(i.id)));
   if (cat === "crate") { try { localStorage.setItem("bunkerCrateSeen", String(CS.day)); } catch (e) {} crateDot(); }
-  $("tabs").innerHTML = CATS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}" type="button">${n}</button>`).join("");
+  const slOn = SUPPLY_ON && !(SUP && SUP.tier === "qm");   // the Supply Line tab and tile are for people who don't have the top pack yet
+  const TABS = slOn ? [CATS[0], ["supply", "Supply Line"], ...CATS.slice(1)] : CATS;
+  if (cat === "supply" && !slOn) cat = "all";
+  $("tabs").innerHTML = TABS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}${id === "supply" ? " sl" : ""}" type="button">${n}</button>`).join("");
+  if (cat === "supply") { sel = null; preview = null; supplyPanel(); bar(); return; }
   if (!pet && cat === "pet") { $("grid").innerHTML = `<div style="grid-column:1/-1">${PETASK}</div>`; sel = null; bar(); return; }
+  const slt = slOn && (cat === "crate" || cat === "all") ? `<div class="slt" style="grid-column:1/-1" data-go="supply" role="button" tabindex="0"><b>SUPPLY LINE</b><span>${SUP ? "Upgrade to Quartermaster for the desk and Ledger board." : "A crate badge, a numbered spot on the Supply Ledger, a Quartermaster's desk. Cosmetic only."}</span><i>See packs</i></div>` : "";
   const crh = cat === "crate" ? `<div class="crh" style="grid-column:1/-1"><b>SUPPLY CRATE</b><span id="crT"></span><small>New stock every day at midnight. The weekly rare stays until Monday (${weekLeftDays(CSHIFT)} day${weekLeftDays(CSHIFT) === 1 ? "" : "s"} left). Anything you buy is yours to keep.</small></div>` : "";
-  $("grid").innerHTML = crh + list.map(i => { const own = st.own.includes(i.id), on = !!place(i);
+  $("grid").innerHTML = crh + slt + list.map(i => { const own = st.own.includes(i.id), on = !!place(i);
     return `<button class="ci${sel === i.id ? " sel" : ""}${i.rare ? " rare" : ""}" data-i="${i.id}" type="button">${thumb(i)}<span class="cn">${i.n}</span><span class="cp">${on ? "In your room" : own ? "Owned" : `<i></i>${i.c}`}</span>${cat === "crate" && i.id === CS.weekly ? `<span class="wk">WEEKLY RARE</span>` : ""}</button>`; }).join("");
   if (cat === "crate") crTick();
   bar();
 }
 function bar() {
   const b = $("cbar");
+  if (cat === "supply") { b.innerHTML = `<div class="cbt"><b>Supply Line</b><small>Cosmetic only. Real money, one time.</small></div><div class="cbs"><a class="cb go" id="spGet" href="${STORE_URL}" target="_blank" rel="noopener" style="text-decoration:none">Get a supply pack</a></div>`; return; }
   if (!sel) { b.innerHTML = `<span class="cbt">Tap anything to try it in your room.</span>`; return; }
   const i = BY[sel], own = st.own.includes(i.id), on = place(i), grps = GRP(i), multi = grps.length > 1;
   const where = on ? SLOTS[on].n : multi ? grps.map(grpLabel).join(" or ") : SLOTS[i.slot].n;
@@ -745,9 +764,10 @@ $("dock").onclick = e => {
 };
 crateDot();
 if (!VISIT && (st.earned >= 100 || st.own.length >= 3)) setTimeout(() => keepShow("load"), 5000);
-$("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; renderCat(); $("grid").scrollTop = 0; } };
-$("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
+$("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; if (cat === "supply") ev("supply-shop-tab"); renderCat(); $("grid").scrollTop = 0; } };
+$("grid").onclick = e => { const g = e.target.closest("[data-go]"); if (g) { cat = "supply"; ev("supply-shop-tile"); renderCat(); $("grid").scrollTop = 0; return; } const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
 $("cbar").onclick = e => {
+  if (e.target.closest("#spGet")) { ev("supply-get-tap-shop"); return; }
   const b = e.target.closest("[data-a]"); if (!b || !sel) return; const i = BY[sel];
   const clear = () => { for (const sp of spotsOf(i)) if (st.eq[sp] === i.id) delete st.eq[sp]; };
   if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); keepPending = true; }
