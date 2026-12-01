@@ -99,3 +99,7 @@ CREATE TABLE IF NOT EXISTS redeem_tries (
   n INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (player, day)
 );
+
+-- Supply Line room items (1 Dec 2026): which items an order paid for, and which rooms have unlocked them.
+CREATE TABLE IF NOT EXISTS order_items (order_id TEXT NOT NULL, item TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1, used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (order_id, item));
+CREATE TABLE IF NOT EXISTS unlocks (player TEXT NOT NULL, item TEXT NOT NULL, order_id TEXT NOT NULL, created INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (player, item));

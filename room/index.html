@@ -50,7 +50,7 @@ h2{font:400 20px Anton,sans-serif;letter-spacing:.05em;margin:22px 0 8px}
 /* room animations */
 .twinkle{animation:tw 1.6s ease-in-out infinite}@keyframes tw{50%{opacity:.45}}
 .tick{transform-origin:0 0;animation:tick 60s steps(60) infinite}@keyframes tick{to{transform:rotate(360deg)}}
-.static{animation:stc .25s steps(2) infinite}@keyframes stc{50%{fill:#d8ecff}}
+.neonflk2{animation:nflk2 4s steps(1) infinite}@keyframes nflk2{0%,100%{opacity:1}31%{opacity:.35}32%{opacity:1}34%{opacity:.5}35%{opacity:1}}.neonbuzz{animation:nbz 2.6s ease-in-out infinite}@keyframes nbz{50%{opacity:.82}}.nspill{animation:nsp 4s steps(1) infinite}@keyframes nsp{0%,100%{opacity:1}31%{opacity:.4}32%{opacity:1}34%{opacity:.6}35%{opacity:1}}.tvtick{animation:tick2 6s linear infinite}@keyframes tick2{from{transform:translateX(16px)}to{transform:translateX(-170px)}}.tvscan{animation:scan 1.8s linear infinite}@keyframes scan{from{transform:translateY(0)}to{transform:translateY(31px)}}.tvlogo{animation:tvl 2s ease-in-out infinite}@keyframes tvl{50%{opacity:.6}}.glowp{animation:glp 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes glp{50%{opacity:.25;transform:scale(.75)}}@media (prefers-reduced-motion:reduce){.neonflk2,.neonbuzz,.nspill,.tvtick,.tvscan,.tvlogo,.glowp{animation:none}}.static{animation:stc .25s steps(2) infinite}@keyframes stc{50%{fill:#d8ecff}}
 .lava{animation:lava 4s ease-in-out infinite}.lava2{animation:lava 5s ease-in-out infinite reverse}@keyframes lava{50%{transform:translateY(-8px)}}
 .snow{animation:snw 3s linear infinite}@keyframes snw{to{transform:translateY(10px);opacity:0}}
 .flame{transform-box:fill-box;transform-origin:50% 100%;animation:flm .5s ease-in-out infinite alternate}@keyframes flm{to{transform:scaleY(1.2) skewX(4deg)}}
@@ -220,7 +220,7 @@ body.gameopen .tabs{display:none}
   <div class="gmsg" id="gmsg"></div>
   <div class="gfoot"><button id="gquit" type="button">← Quit</button><button id="mute" type="button">Sound on</button></div>
 </div></div>
-<script src="cloud.js?v=supply1130"></script><script src="vote.js?v=game1201"></script><script src="pets.js?v=pin1130b"></script><script src="items.js?v=desk1201"></script><script src="games.js?v=stack1201"></script><script src="room.js?v=baypv1201"></script>
+<script src="cloud.js?v=req1201"></script><script src="vote.js?v=game1201"></script><script src="pets.js?v=pin1130b"></script><script src="items.js?v=req1201"></script><script src="games.js?v=stack1201"></script><script src="room.js?v=req1201"></script>
 <nav class="tabs" aria-label="Site">
   <a href="/" data-t="bed"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 18h18M3 14h18M7 9V6"/></svg>My bed</a>
   <a href="/room/" data-t="room" id="navRoom" class="on" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M2 21h20M14 12h.01"/></svg>My room</a>

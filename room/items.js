@@ -19,6 +19,7 @@ const SLOTS = {
   corner2: { n: "Right corner", box: [228, 196, 72, 110] },
   bedtop: { n: "On the bed", box: [150, 120, 62, 60] },
   desk: { n: "Desk", box: [224, 210, 76, 96] },
+  plate: { n: "Bed plate", box: [170, 70, 122, 64] },
   // bay 2 (1 Dec): a second room joined to the bunk room. Same art, more places to put it. These spots only exist for where an item can be shown; no item lives here by default.
   lights2: { n: "Ceiling, bay 2", box: [0, 8, 300, 64] },
   wallA3: { n: "Poster, bay 2", box: [66, 70, 70, 72] },
@@ -234,6 +235,21 @@ add("lights-ltd-aurora", "Aurora lights", 400, "lights", "lights", "Green, blue,
 add("locker-ltd-silver", "Silver footlocker", 420, "locker", "stuff", "Brushed steel. Cold to the touch.", locker("#c9d0d8", `<rect x="76" y="270" width="84" height="2" fill="#fff" opacity=".7"/>`), { ltd: "w", rare: true });
 add("blanket-ltd-royal", "Royal blanket", 480, "blanket", "bed", "Purple and gold, stitched with stars.", blanket("#5a2a8a", "#e0a82a", "star"), { ltd: "w", rare: true });
 
+
+// ---- Supply Line room items (1 Dec): bought with real money in the shop (Shopify), unlocked by claiming the order. paid: "req".
+// The glow filters and gradients they use (nb1, nb2, nspill, pgl, gth, tvc) live once in the room's main <defs> (room.js draw()), not in each item.
+const SHOPU = h => "https://shop.jointhebunker.com/products/" + h;
+add("req-neon", "Neon bed plate", 0, "plate", "wall", "Your bed number and name in neon. Replaces the yellow plate.", o => {
+  const bt = "BED " + (o.bed || 0).toLocaleString("en-US"), hT = "@" + (o.handle || "you"), hs = hT.length > 14 ? `textLength="88" lengthAdjust="spacingAndGlyphs"` : "";
+  const tx = (y, sz, w, col, f, ex = "") => `<text x="231" y="${y}" text-anchor="middle" ${ex} ${f ? `filter="url(#${f})"` : ""} style="font:${w} ${sz}px ${w === 400 ? "Anton" : "Inter"},sans-serif;fill:${col};letter-spacing:.04em">`;
+  const e = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return `<ellipse class="nspill" cx="231" cy="102" rx="96" ry="58" fill="url(#nspill)"/><rect x="178" y="78" width="106" height="48" rx="6" fill="#0e0c14" stroke="#121210" stroke-width="1.5"/><rect x="181" y="81" width="100" height="42" rx="5" fill="none" stroke="#3ff2ff" stroke-width="1.2" opacity=".55" filter="url(#nb2)"/><rect x="181" y="81" width="100" height="42" rx="5" fill="none" stroke="#c9fbff" stroke-width=".6"/>` +
+    `<g class="neonflk2">${tx(103, 19, 400, "#ff2fd0", "nb1")}${bt}</text>${tx(103, 19, 400, "#ff5fe0", "nb2")}${bt}</text>${tx(103, 19, 400, "#ffe6fb")}${bt}</text></g>` +
+    `<g class="neonbuzz">${tx(117, 9.5, 700, "#3ff2ff", "nb1", hs)}${e(hT)}</text>${tx(117, 9.5, 700, "#3ff2ff", "nb2", hs)}${e(hT)}</text>${tx(117, 9.5, 700, "#eafeff", "", hs)}${e(hT)}</text></g>`;
+}, { paid: "req", buy: SHOPU("supply-line-neon-bed-plate"), tb: [160, 52, 142, 90] });
+add("req-tv", "Live TV", 0, "top", "stuff", "It plays the Transmission.", () => `<g transform="translate(142 236)"><path d="M-8 -26 l-10 -12 M8 -26 l10 -12" stroke="#121210" stroke-width="1.5"/><circle cx="-18" cy="-38" r="1.8" fill="#ff3b3b"/><circle cx="18" cy="-38" r="1.8" fill="#ff3b3b"/><rect x="-28" y="-26" width="56" height="42" rx="6" fill="#3a3830" stroke="#121210" stroke-width="1.5"/><rect x="-23" y="-21" width="38" height="31" rx="3" fill="#0d1a12"/><g clip-path="url(#tvc)"><rect class="tvscan" x="-23" y="-21" width="38" height="3" fill="#9dffb0" opacity=".15"/><g class="tvlogo"><circle cx="-4" cy="-8" r="7" fill="none" stroke="#f2c230" stroke-width="1.6"/><circle cx="-4" cy="-8" r="1.8" fill="#f2c230"/><path d="M-4 -15 l-3 5 h6z M-10 -4.5 l5 -1 l-1 4z M2 -4.5 l-5 -1 l1 4z" fill="#f2c230"/></g><rect x="-23" y="2" width="38" height="8" fill="#f2c230"/><g class="tvtick"><text x="0" y="8.4" style="font:400 6px Anton,sans-serif;fill:#121210;letter-spacing:.06em">TRANSMISSION · STAY INSIDE · DOOR SEALS AT 100,000 · TRANSMISSION · STAY INSIDE ·</text></g></g><circle cx="21" cy="-14" r="2.4" fill="#c9c1ad"/><circle cx="21" cy="-5" r="2.4" fill="#c9c1ad"/><circle cx="21" cy="6" r="1.4" fill="#5dff7a" class="twinkle"/><rect x="-18" y="16" width="36" height="4" rx="1" fill="#2a2820" stroke="#121210"/></g>`, { paid: "req", buy: SHOPU("supply-line-live-tv"), tb: [100, 188, 84, 74] });
+add("req-blanket", "Gold-thread blanket", 0, "blanket", "bed", "Navy, stitched in shimmering gold.", () => blanket("#2b3f6b", "#1a2744")() + `<rect x="29" y="181" width="186" height="14" rx="4" fill="none" stroke="url(#gth)" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M40 188 h164" stroke="#ffc23a" stroke-width="1" stroke-dasharray="2 4" opacity=".85"/>` + star(122, 188, 5, "#ffc23a"), { paid: "req", buy: SHOPU("supply-line-gold-thread-blanket") });
+add("req-pillow", "Glow star pillow", 0, "pillow", "bed", "The star glows in the dark.", () => `<rect x="30" y="166" width="42" height="16" rx="7" fill="#1a2744" stroke="#121210"/><g class="glowp">` + star(51, 174, 9, "#ffd23a").replace("<path", '<path filter="url(#pgl)"') + `</g>` + star(51, 174, 6.5, "#fff3b0"), { paid: "req", buy: SHOPU("supply-line-glow-star-pillow") });
 // rotation: every day at midnight (Halifax) the daily crate changes; every Monday the weekly rare does. Same for everyone, no server.
 const halifaxDay = (t = Date.now()) => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Halifax", year: "numeric", month: "2-digit", day: "2-digit" }).format(t).split("-").map(Number); return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 864e5); };
 const seeded = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };

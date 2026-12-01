@@ -71,6 +71,7 @@ const restoreMsg = e => e && e.status === 404 ? "No room found for that code." :
 // Supply Line flags and badge (defined here so the leaderboards work on the sign-in screen too)
 const SUPPLY_ON = !!(CLOUD && CLOUD.supplyOn);
 const TIER_N = { sup: "Supplier", qm: "Quartermaster" };
+const REQ_ON = SUPPLY_ON && !!(CLOUD && CLOUD.reqOn);
 const supBadge = t => t && TIER_N[t] ? `<span class="sbdg ${t}" title="${TIER_N[t]}">${t === "qm" ? "QM" : "SUP"}</span>` : "";
 // a line on the boards for players without a badge (SUP is declared further down and may not exist yet on the sign-in screen)
 const boardPitch = () => { if (!SUPPLY_ON || !handle) return ""; let has = false; try { has = !!(SUP && SUP.tier); } catch (e) {} if (has) return "";
@@ -184,6 +185,12 @@ function applySupply(equip) {
 }
 const setSup = r => { SUP = r && r.tier ? { num: r.num, tier: r.tier } : null; supNum = SUP ? SUP.num : null; try { SUP ? localStorage.setItem("bunkerSupply:" + handle, JSON.stringify(SUP)) : localStorage.removeItem("bunkerSupply:" + handle); } catch (e) {} };
 if (!VISIT) applySupply(false);
+// Supply Line room items this room has unlocked (the server decides; this is only a cached copy). They work whether or not the shop tab is switched on.
+let REQ = []; try { REQ = JSON.parse(localStorage.getItem("bunkerReq:" + handle) || "[]") || []; } catch (e) {}
+const REQ_IDS = ITEMS.filter(i => i.paid === "req").map(i => i.id);
+function applyReq() { for (const id of REQ_IDS) { if (REQ.includes(id)) { if (!st.own.includes(id)) st.own.push(id); } else { st.own = st.own.filter(x => x !== id); for (const [k, v] of Object.entries(st.eq)) if (v === id) delete st.eq[k]; } } }
+const setReq = items => { if (!Array.isArray(items)) return; REQ = items.filter(x => REQ_IDS.includes(x)); try { localStorage.setItem("bunkerReq:" + handle, JSON.stringify(REQ)); } catch (e) {} };
+if (!VISIT) applyReq();
 
 let syncT = 0;
 const cloudSync = () => { if (!code || !CLOUD) return; clearTimeout(syncT); syncT = setTimeout(() => CLOUD.save(code, handle, bed, st).catch(() => {}), 4000); };
@@ -330,8 +337,9 @@ function bay(o, a) {
   a(`<path d="M${X + 300} 60 L${X + 286} 66 V312 L${X + 300} 318Z" fill="#5e5a48" stroke="#121210" stroke-width="1.5"/>`);
 }
 function draw() {
-  const W = [], a = s => W.push(s), o = { lvl, supNum };
-  a(`<defs><linearGradient id="wl" x1="0" x2="1"><stop offset="0" stop-color="#3f3c30"/><stop offset=".5" stop-color="#6e6a56"/><stop offset="1" stop-color="#3a372c"/></linearGradient>
+  const W = [], a = s => W.push(s), o = { lvl, supNum, bed, handle };
+  a(`<defs><filter id="nb1" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="5"/></filter><filter id="nb2" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="1.6"/></filter><radialGradient id="nspill" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff3fd2" stop-opacity=".55"/><stop offset=".55" stop-color="#7a3bff" stop-opacity=".18"/><stop offset="1" stop-color="#3ff2ff" stop-opacity="0"/></radialGradient><filter id="pgl" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3"/></filter><linearGradient id="gth" x1="0" x2="1"><stop offset="0" stop-color="#ffc23a" stop-opacity=".2"/><stop offset=".5" stop-color="#fff1b8"/><stop offset="1" stop-color="#ffc23a" stop-opacity=".2"/><animate attributeName="x1" values="-1;1" dur="2.4s" repeatCount="indefinite"/><animate attributeName="x2" values="0;2" dur="2.4s" repeatCount="indefinite"/></linearGradient><clipPath id="tvc"><rect x="-23" y="-21" width="38" height="31" rx="3"/></clipPath></defs>
+  <defs><linearGradient id="wl" x1="0" x2="1"><stop offset="0" stop-color="#3f3c30"/><stop offset=".5" stop-color="#6e6a56"/><stop offset="1" stop-color="#3a372c"/></linearGradient>
 <linearGradient id="fl" y1="0" y2="1" x1="0" x2="0"><stop offset="0" stop-color="#2b2820"/><stop offset="1" stop-color="#15130f"/></linearGradient>
 <radialGradient id="lg" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset=".6" stop-color="#ffc23a" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`);
   a(`<rect width="300" height="400" fill="url(#wl)"/>`);
@@ -342,7 +350,7 @@ function draw() {
   a(`<rect y="300" width="300" height="100" fill="url(#fl)"/><rect y="298" width="300" height="4" fill="#121210"/>`);
   a(`<line x1="150" y1="36" x2="150" y2="58" stroke="#121210" stroke-width="2"/><path d="M136 58 h28 l6 12 h-40z" fill="#2e2c24" stroke="#121210"/><ellipse cx="150" cy="71" rx="12" ry="3" fill="#ffe2a0"/><rect x="0" y="66" width="300" height="334" fill="url(#lg)"/>`);
   const hT = "@" + handle;
-  a(`<rect x="182" y="82" width="98" height="40" rx="3" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.5"/><text x="231" y="99" text-anchor="middle" style="font:400 15px Anton,sans-serif;fill:#1a1206">BED ${fmt(bed)}</text><text x="231" y="114" text-anchor="middle" ${hT.length > 14 ? `textLength="86" lengthAdjust="spacingAndGlyphs"` : ""} style="font:600 10px Inter,sans-serif;fill:#3a2606">${esc(hT)}</text>`);
+  { const np = worn("plate"); if (np) a(np.draw(o)); else a(`<rect x="182" y="82" width="98" height="40" rx="3" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.5"/><text x="231" y="99" text-anchor="middle" style="font:400 15px Anton,sans-serif;fill:#1a1206">BED ${fmt(bed)}</text><text x="231" y="114" text-anchor="middle" ${hT.length > 14 ? `textLength="86" lengthAdjust="spacingAndGlyphs"` : ""} style="font:600 10px Inter,sans-serif;fill:#3a2606">${esc(hT)}</text>`); }
   a(jobItem());
   it("wallA"); { const i2 = worn("wallA2"); if (i2) a(`<g transform="translate(58 2)">${i2.draw(o)}</g>`); }
   a(`<rect x="0" y="140" width="300" height="6" fill="#2e2c24"/><circle cx="96" cy="143" r="5" fill="#4b4838" stroke="#121210"/><circle cx="214" cy="143" r="5" fill="#4b4838" stroke="#121210"/>`);
@@ -585,7 +593,10 @@ function bindSup() {
     if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't log your room. Try again in a minute."; return; }
     try {
       const r = await CLOUD.redeem(code, ord, em), first = !SUP || SUP.tier !== "qm";
-      claimDone(); setSup(r); applySupply(first && r.tier === "qm"); save(); draw(); renderSupply(); ev("supply-redeemed-" + r.tier);
+      claimDone(); setSup(r); applySupply(first && r.tier === "qm"); setReq(r.items); applyReq();
+      const got = (r.got || []).filter(id => BY[id]); for (const id of got) { const sp = freeSpot(BY[id]); if (sp) st.eq[sp] = id; }
+      save(); draw(); renderSupply(); ev("supply-redeemed-" + (r.tier || "items")); for (const id of got) ev("supply-item-" + id);
+      if (got.length && $("supply")) $("supply").insertAdjacentHTML("beforeend", `<p class="supmsg">Unlocked: <b>${got.map(id => esc(BY[id].n)).join(", ")}</b>. ${got.length > 1 ? "They're" : "It's"} in your room now.</p>`);
     } catch (err) {
       if (err.message === "used" || err.message === "already") claimDone();
       const msg = { "no match": "No match yet. Use the exact email you typed at checkout, and the letters-and-numbers confirmation code from your order email (not the #1006-style order number).", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
@@ -595,7 +606,7 @@ function bindSup() {
 }
 if (SUPPLY_ON) {
   renderSupply(); ev("supply-box-view");
-  if (code && CLOUD) CLOUD.supplyMe(code).then(r => { const wasQm = SUP && SUP.tier === "qm"; setSup(r); applySupply(!wasQm); save(); draw(); renderSupply(); }).catch(() => {});
+  if (code && CLOUD) CLOUD.supplyMe(code).then(r => { const wasQm = SUP && SUP.tier === "qm"; setSup(r); applySupply(!wasQm); setReq(r.items); applyReq(); save(); draw(); renderSupply(); }).catch(() => {});
 }
 
 // ---------- share card: a story-sized picture of your room, drawn on this phone (nothing is uploaded) ----------
@@ -728,7 +739,7 @@ const sheet = $("cat");
 let cat = "all", sel = null;
 function thumb(i) {
   const [x, y, w, hh] = i.tb || SLOTS[i.slot].box;   // tb: an item bigger than its spot's box (the Quartermaster's desk) frames itself
-  let inner = i.draw({ lvl, supNum });
+  let inner = i.draw({ lvl, supNum, bed, handle });
   if (i.slot === "petbed") inner = cushion(i, 180, 336, 44, 12);
   if (i.slot === "pethat") inner = crown(170, 180);
   return `<svg viewBox="${x} ${y} ${w} ${hh}" preserveAspectRatio="xMidYMid meet"><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="#4b4838"/>${inner}</svg>`;
@@ -741,7 +752,8 @@ function crateDot() { let seen = ""; try { seen = localStorage.getItem("bunkerCr
 function supplyPanel() {
   const qmThumb = id => BY[id] ? thumb(BY[id]) : "";
   const upg = SUP && SUP.tier === "sup";
-  $("grid").innerHTML = `<div class="supp" style="grid-column:1/-1">
+  const isQm = SUP && SUP.tier === "qm";
+  const packs = isQm ? "" : `<div class="supp" style="grid-column:1/-1">
 <b class="sph">SUPPLY LINE</b>
 <p>${upg ? `You're a Supplier <b>#${fmt(SUP.num)}</b>. Upgrade to Quartermaster and keep your number.` : "Help keep the bunker running. It's a one-time pack, and everything in it is cosmetic."}</p>
 <div class="spt"><div><span class="sbdg sup">SUP</span><b>Supplier</b><small>A crate badge by your name on the boards, and a numbered spot on the Supply Ledger for good.</small></div>
@@ -749,17 +761,21 @@ function supplyPanel() {
 <div class="spi"><div class="ci">${qmThumb("desk-qm")}<span class="cn">Quartermaster's desk</span><span class="cp">Quartermaster only</span></div><div class="ci">${qmThumb("wall-qm-ledger")}<span class="cn">Ledger board</span><span class="cp">Quartermaster only</span></div></div>
 <div class="row"><button class="cb" id="spClaim" type="button">Already bought one? Claim it</button></div>
 <small class="spn">Real money, one time, and the price shows at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
+  const reqs = REQ_ON ? `<div class="supp reqh" style="grid-column:1/-1"><b class="sph">ROOM ITEMS</b><p>Tap one to try it in your room. Bought with real money in the shop, yours for good. Cosmetic only.</p></div>` + REQ_IDS.map(id => { const it = BY[id], own = st.own.includes(id), on = !!place(it); return `<button class="ci${sel === id ? " sel" : ""}" data-i="${id}" type="button">${thumb(it)}<span class="cn">${esc(it.n)}</span><span class="cp">${on ? "In your room" : own ? "Owned" : "Try it"}</span></button>`; }).join("") + `<small class="spn" style="grid-column:1/-1">Real money, one time, and the price shows at checkout. If you're under 18, ask a parent or guardian first. Already bought? Claim it in the Supply Line box in your room.</small>` : "";
+  $("grid").innerHTML = packs + reqs;
+  if (!$("spClaim")) return;
   $("spClaim").onclick = () => { ev("supply-claim-tap-shop"); closeSheets(); setTimeout(() => { const e = $("supply"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); };
 }
 function renderCat() {
   const CS = crateFor(CSHIFT), inCrate = i => CS.daily.includes(i.id) || i.id === CS.weekly;
-  const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)) && (!i.gift || st.own.includes(i.id)));
+  const list = cat === "crate" ? [...CS.daily, CS.weekly].filter(Boolean).map(id => BY[id]) : ITEMS.filter(i => (cat === "all" || i.cat === cat) && (!i.pet || pet) && (!i.ltd || st.own.includes(i.id)) && (!i.gift || st.own.includes(i.id)) && (!i.paid || st.own.includes(i.id)));
   if (cat === "crate") { try { localStorage.setItem("bunkerCrateSeen", String(CS.day)); } catch (e) {} crateDot(); }
-  const slOn = SUPPLY_ON && !(SUP && SUP.tier === "qm");   // the Supply Line tab and tile are for people who don't have the top pack yet
+  const reqLeft = REQ_ON && REQ_IDS.some(id => !st.own.includes(id));
+  const slOn = SUPPLY_ON && (!(SUP && SUP.tier === "qm") || reqLeft);   // the Supply Line tab and tile are for people who don't have the top pack yet
   const TABS = slOn ? [CATS[0], ["supply", "Supply Line"], ...CATS.slice(1)] : CATS;
   if (cat === "supply" && !slOn) cat = "all";
   $("tabs").innerHTML = TABS.map(([id, n]) => `<button data-c="${id}" class="${id === cat ? "on" : ""}${id === "supply" ? " sl" : ""}" type="button">${n}</button>`).join("");
-  if (cat === "supply") { sel = null; preview = null; supplyPanel(); bar(); return; }
+  if (cat === "supply") { if (!(sel && BY[sel] && BY[sel].paid === "req")) { sel = null; preview = null; } supplyPanel(); bar(); return; }
   if (!pet && cat === "pet") { $("grid").innerHTML = `<div style="grid-column:1/-1">${PETASK}</div>`; sel = null; bar(); return; }
   const slt = slOn && (cat === "crate" || cat === "all") ? `<div class="slt" style="grid-column:1/-1" data-go="supply" role="button" tabindex="0"><b>SUPPLY LINE</b><span>${SUP ? "Upgrade to Quartermaster for the desk and Ledger board." : "A crate badge, a numbered spot on the Supply Ledger, a Quartermaster's desk. Cosmetic only."}</span><i>See packs</i></div>` : "";
   const crh = cat === "crate" ? `<div class="crh" style="grid-column:1/-1"><b>SUPPLY CRATE</b><span id="crT"></span><small>New stock every day at midnight. The weekly rare stays until Monday (${weekLeftDays(CSHIFT)} day${weekLeftDays(CSHIFT) === 1 ? "" : "s"} left). Anything you buy is yours to keep.</small></div>` : "";
@@ -770,7 +786,7 @@ function renderCat() {
 }
 function bar() {
   const b = $("cbar");
-  if (cat === "supply") { b.innerHTML = `<div class="cbt"><b>Supply Line</b><small>Cosmetic only. Real money, one time.</small></div><div class="cbs"><a class="cb go" id="spGet" href="${STORE_URL}" target="_blank" rel="noopener" style="text-decoration:none">Get a supply pack</a></div>`; return; }
+  if (cat === "supply" && !(sel && BY[sel] && BY[sel].paid === "req")) { b.innerHTML = `<div class="cbt"><b>Supply Line</b><small>Cosmetic only. Real money, one time.</small></div><div class="cbs"><a class="cb go" id="spGet" href="${STORE_URL}" target="_blank" rel="noopener" style="text-decoration:none">Get a supply pack</a></div>`; return; }
   if (!sel) { b.innerHTML = `<span class="cbt">Tap anything to try it in your room.</span>`; return; }
   const i = BY[sel], own = st.own.includes(i.id), on = place(i), grps = GRP(i), multi = grps.length > 1;
   const where = on ? SLOTS[on].n : multi ? grps.map(grpLabel).join(" or ") : SLOTS[i.slot].n;
@@ -779,6 +795,7 @@ function bar() {
   const go = grps.map((g, k) => `<button class="cb go" data-a="put" data-g="${k}" type="button">${esc(grpLabel(g))}</button>`).join("");
   b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${where}</small></div><div class="cbs">` +
     (on ? `<button class="cb" data-a="off" type="button">Take it out</button>${mv}` : own ? (multi ? go : `<button class="cb go" data-a="on" type="button">Put it in</button>`) :
+      i.paid === "req" ? `<a class="cb go" id="reqBuy" href="${i.buy}" target="_blank" rel="noopener" style="text-decoration:none">Buy in the shop</a><button class="cb" id="reqClaim" type="button">Claim</button>` :
       `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`) + `</div>`;
 }
 const dockSet = d => document.querySelectorAll("#dock button").forEach(b => b.classList.toggle("on", b.dataset.d === d));
@@ -808,6 +825,8 @@ $("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat 
 $("grid").onclick = e => { const g = e.target.closest("[data-go]"); if (g) { cat = "supply"; ev("supply-shop-tile"); renderCat(); $("grid").scrollTop = 0; return; } const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
 $("cbar").onclick = e => {
   if (e.target.closest("#spGet")) { ev("supply-get-tap-shop"); return; }
+  if (e.target.closest("#reqBuy")) { ev("supply-item-buy-" + sel); return; }
+  if (e.target.closest("#reqClaim")) { ev("supply-item-claim-tap"); closeSheets(); setTimeout(() => { const x = $("supply"); if (x) x.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); return; }
   const b = e.target.closest("[data-a]"); if (!b || !sel) return; const i = BY[sel];
   const clear = () => { for (const sp of spotsOf(i)) if (st.eq[sp] === i.id) delete st.eq[sp]; };
   if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); keepPending = true; }

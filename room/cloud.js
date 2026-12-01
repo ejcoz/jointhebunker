@@ -11,10 +11,13 @@ const ready = Promise.resolve().then(() => fetch(API + "/hidden")).then(r => r.j
 const voter = () => { try { let v = localStorage.getItem("bunkerVoter") || ""; if (!/^[A-Za-z0-9]{8,40}$/.test(v)) { v = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); localStorage.setItem("bunkerVoter", v); } return v; } catch (e) { return ""; } };
 // Supply Line (supporter tags): off for everyone until launch. Preview on one device with ?supply=1 (?supply=0 turns it off).
 window.BK_SUPPLY_PUBLIC = true;
+// Supply Line room items (neon plate, Live TV, blanket, pillow) in the shop's Supply Line tab. Off until launch; preview on one device with ?req=1 (req=0 to stop).
+window.BK_REQ_PUBLIC = false;
+const reqOn = (() => { try { const q = new URLSearchParams(location.search + "&" + location.hash.slice(1)); if (q.get("req") === "1") localStorage.setItem("bunkerReqPreview", "1"); if (q.get("req") === "0") localStorage.removeItem("bunkerReqPreview"); return !!localStorage.getItem("bunkerReqPreview") || window.BK_REQ_PUBLIC === true; } catch (e) { return false; } })();
 const supplyOn = (() => { try { const q = new URLSearchParams(location.search + "&" + location.hash.slice(1)); if (q.get("supply") === "1") localStorage.setItem("bunkerSupplyPreview", "1"); if (q.get("supply") === "0") localStorage.removeItem("bunkerSupplyPreview"); return !!localStorage.getItem("bunkerSupplyPreview") || window.BK_SUPPLY_PUBLIC === true; } catch (e) { return false; } })();
 window.BK_CLOUD_PUBLIC = true; // cloud save + leaderboards on for everyone (28 Nov)
 window.BK_CLOUD = {
-  hidden, ready, voter, supplyOn,
+  hidden, ready, voter, supplyOn, reqOn,
   redeem: (code, conf, email) => post("/supply/redeem", { code, conf, email }),
   supplyMe: code => j("/supply/me?code=" + encodeURIComponent(code)),
   ledger: () => j("/supply/ledger"),

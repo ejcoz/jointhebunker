@@ -14,6 +14,9 @@ const REPORT_REVIEW = 5;        // reports before a name shows up for Ethan's ma
 // ---- Supply Line: Shopify product id -> tier. Paid room items only Quartermasters may show to visitors.
 const SUPPLY_PRODUCTS = { "10480690692394": "sup", "10480691904810": "qm" };
 const QM_ITEMS = ["desk-qm", "wall-qm-ledger"];
+// Paid room items (Supply Line items, 1 Dec): Shopify product id -> the room items it unlocks. One unlock per item per room, kept for good (removed if the order is cancelled).
+const ITEM_PRODUCTS = { "10484824736042": ["req-pillow"], "10484840890666": ["req-blanket"], "10484854817066": ["req-tv"] };
+const REQ_ITEMS = ["req-neon", "req-tv", "req-blanket", "req-pillow"];
 const REDEEM_TRIES = 8;         // redeem attempts per room per day          // distinct reporters before a name is masked everywhere        // min time between saves for one player
 
 const J = (o, s = 200, req) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...cors(req) } });
@@ -28,7 +31,9 @@ const cleanHandle = h => String(h || "").toLowerCase().replace(/^@+/, "").replac
 const FLOORS = [[1, 10000], [10001, 20000], [20001, 30000], [30001, 40000], [40001, 70000], [70001, 85000], [85001, 99999]];
 const floorOf = b => { const i = FLOORS.findIndex(f => b >= f[0] && b <= f[1]); return i < 0 ? 0 : i + 1; };
 const tierOf = async (env, id) => (await env.DB.prepare("SELECT tier FROM supporters WHERE player=? AND revoked=0").bind(id).first())?.tier || null;
-const stripPaid = (eq, tier) => { if (tier === "qm") return eq; const o = {}; for (const [k, v] of Object.entries(eq || {})) if (!QM_ITEMS.includes(v)) o[k] = v; return o; };
+const unlocksOf = async (env, id) => ((await env.DB.prepare("SELECT item FROM unlocks WHERE player=? AND revoked=0").bind(id).all()).results || []).map(r => r.item);
+// the public copy of a room only shows paid items this room actually has
+const stripPaid = (eq, tier, owned = []) => { const o = {}; for (const [k, v] of Object.entries(eq || {})) { if (QM_ITEMS.includes(v) && tier !== "qm") continue; if (REQ_ITEMS.includes(v) && !owned.includes(v)) continue; o[k] = v; } return o; };
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const sameStr = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 async function hmacOk(raw, sig, secret) {
@@ -66,7 +71,7 @@ async function save(req, env) {
     env.DB.prepare("INSERT INTO players(id,handle,bed,state,earned,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET handle=excluded.handle,bed=excluded.bed,state=excluded.state,earned=excluded.earned,updated=excluded.updated").bind(id, handle, bed, kept, earned, row ? row.created : now, now),
     env.DB.prepare("INSERT INTO daily(player,day,gained,writes) VALUES(?,?,?,1) ON CONFLICT(player,day) DO UPDATE SET gained=gained+?, writes=writes+1").bind(id, d, allowed, allowed),
   ]);
-  if (row) await env.DB.prepare("UPDATE pub SET bed=?,eq=?,coat=?,updated=? WHERE player=?").bind(bed, JSON.stringify(stripPaid(st.eq, await tierOf(env, id))), st.coat == null ? null : String(st.coat), now, id).run();
+  if (row) await env.DB.prepare("UPDATE pub SET bed=?,eq=?,coat=?,updated=? WHERE player=?").bind(bed, JSON.stringify(stripPaid(st.eq, await tierOf(env, id), await unlocksOf(env, id))), st.coat == null ? null : String(st.coat), now, id).run();
   return J({ ok: true, code: created ? code : undefined, earned }, 200, req);
 }
 
@@ -114,7 +119,7 @@ async function pub(req, env) {
   const held = await env.DB.prepare("SELECT player FROM pub WHERE handle=?").bind(row.handle).first();
   if (held && held.player !== id) return J({ error: "taken" }, 409, req);
   const st = JSON.parse(row.state);
-  await env.DB.prepare("INSERT INTO pub(handle,player,bed,eq,coat,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(handle) DO UPDATE SET bed=excluded.bed,eq=excluded.eq,coat=excluded.coat,updated=excluded.updated").bind(row.handle, id, row.bed, JSON.stringify(stripPaid(st.eq || {}, await tierOf(env, id))), st.coat == null ? null : String(st.coat), Date.now()).run();
+  await env.DB.prepare("INSERT INTO pub(handle,player,bed,eq,coat,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(handle) DO UPDATE SET bed=excluded.bed,eq=excluded.eq,coat=excluded.coat,updated=excluded.updated").bind(row.handle, id, row.bed, JSON.stringify(stripPaid(st.eq || {}, await tierOf(env, id), await unlocksOf(env, id))), st.coat == null ? null : String(st.coat), Date.now()).run();
   return J({ ok: true, on: true }, 200, req);
 }
 async function visit(req, env, url) {
@@ -244,14 +249,18 @@ async function shopHook(req, env, kind) {
     await env.DB.batch([
       env.DB.prepare("UPDATE supply_orders SET cancelled=1 WHERE order_id=?").bind(oid),
       env.DB.prepare("UPDATE supporters SET revoked=1 WHERE order_id=?").bind(oid),
+      env.DB.prepare("UPDATE unlocks SET revoked=1 WHERE order_id=?").bind(oid),
     ]);
     return T("ok");
   }
-  let sup = 0, qm = 0;
-  for (const li of o.line_items || []) { const t = SUPPLY_PRODUCTS[String(li.product_id)], q = Math.max(0, Math.min(20, li.quantity | 0)); if (t === "sup") sup += q; if (t === "qm") qm += q; }
+  let sup = 0, qm = 0; const items = {};
+  for (const li of o.line_items || []) { const pidS = String(li.product_id), t = SUPPLY_PRODUCTS[pidS], q = Math.max(0, Math.min(20, li.quantity | 0)); if (t === "sup") sup += q; if (t === "qm") qm += q; for (const it of ITEM_PRODUCTS[pidS] || []) items[it] = (items[it] || 0) + q; }
   const email = String(o.email || o.contact_email || (o.customer && o.customer.email) || "").trim().toLowerCase(), num = String(o.name || o.order_number || "").replace(/[^0-9]/g, "").slice(0, 12), conf = cleanConf(o.confirmation_number);
-  if ((!sup && !qm) || !email || !conf) return T("ok");
-  await env.DB.prepare("INSERT OR IGNORE INTO supply_orders(order_id,num,conf_h,email_h,sup,qm,created) VALUES(?,?,?,?,?,?,?)").bind(oid, num, await sha(env.SUPPLY_PEPPER + "|" + conf), await sha(env.SUPPLY_PEPPER + "|" + email), sup, qm, Date.now()).run();
+  if ((!sup && !qm && !Object.keys(items).length) || !email || !conf) return T("ok");
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO supply_orders(order_id,num,conf_h,email_h,sup,qm,created) VALUES(?,?,?,?,?,?,?)").bind(oid, num, await sha(env.SUPPLY_PEPPER + "|" + conf), await sha(env.SUPPLY_PEPPER + "|" + email), sup, qm, Date.now()),
+    ...Object.entries(items).map(([it, q]) => env.DB.prepare("INSERT OR IGNORE INTO order_items(order_id,item,qty) VALUES(?,?,?)").bind(oid, it, q)),
+  ]);
   return T("ok");
 }
 async function redeem(req, env) {
@@ -264,22 +273,42 @@ async function redeem(req, env) {
   if (tries > REDEEM_TRIES) return J({ error: "slow down" }, 429, req);
   const ord = await env.DB.prepare("SELECT * FROM supply_orders WHERE conf_h=? AND email_h=? AND cancelled=0").bind(await sha(env.SUPPLY_PEPPER + "|" + conf), await sha(env.SUPPLY_PEPPER + "|" + email)).first();
   if (!ord) return J({ error: "no match" }, 404, req);
+  // 1) the pack (Supplier / Quartermaster), if the order has one left and this room doesn't already have that or better
   const tier = ord.qm > ord.used_qm ? "qm" : ord.sup > ord.used_sup ? "sup" : null;
-  if (!tier) return J({ error: "used" }, 409, req);
   const cur = await env.DB.prepare("SELECT num,tier,revoked FROM supporters WHERE player=?").bind(id).first();
-  if (cur && !cur.revoked && (cur.tier === "qm" || tier === "sup")) return J({ error: "already", num: cur.num, tier: cur.tier }, 409, req);
-  const col = tier === "qm" ? "used_qm" : "used_sup", cap = tier === "qm" ? "qm" : "sup";
-  const took = await env.DB.prepare(`UPDATE supply_orders SET ${col}=${col}+1 WHERE order_id=? AND ${col}<${cap}`).bind(ord.order_id).run();
-  if (!took.meta || !took.meta.changes) return J({ error: "used" }, 409, req);
-  if (cur) await env.DB.prepare("UPDATE supporters SET tier=?,order_id=?,revoked=0 WHERE player=?").bind(tier, ord.order_id, id).run();
-  else await env.DB.prepare("INSERT INTO supporters(player,tier,order_id,created) VALUES(?,?,?,?)").bind(id, tier, ord.order_id, Date.now()).run();
-  const row = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=?").bind(id).first();
-  return J({ ok: true, num: row.num, tier: row.tier, upgraded: !!cur && !cur.revoked }, 200, req);
+  const hasBetter = cur && !cur.revoked && (cur.tier === "qm" || tier === "sup");
+  let gotTier = false;
+  if (tier && !hasBetter) {
+    const col = tier === "qm" ? "used_qm" : "used_sup", cap = tier === "qm" ? "qm" : "sup";
+    const took = await env.DB.prepare(`UPDATE supply_orders SET ${col}=${col}+1 WHERE order_id=? AND ${col}<${cap}`).bind(ord.order_id).run();
+    if (took.meta && took.meta.changes) {
+      if (cur) await env.DB.prepare("UPDATE supporters SET tier=?,order_id=?,revoked=0 WHERE player=?").bind(tier, ord.order_id, id).run();
+      else await env.DB.prepare("INSERT INTO supporters(player,tier,order_id,created) VALUES(?,?,?,?)").bind(id, tier, ord.order_id, Date.now()).run();
+      gotTier = true;
+    }
+  }
+  // 2) room items in the order that this room doesn't own yet (an item already owned is left unclaimed, so it can go to another room)
+  const owned = await unlocksOf(env, id), got = [];
+  const left = (await env.DB.prepare("SELECT item FROM order_items WHERE order_id=? AND used<qty").bind(ord.order_id).all()).results || [];
+  let itemsLeft = left.length;
+  for (const { item } of left) {
+    if (owned.includes(item)) continue;
+    const took = await env.DB.prepare("UPDATE order_items SET used=used+1 WHERE order_id=? AND item=? AND used<qty").bind(ord.order_id, item).run();
+    if (!took.meta || !took.meta.changes) continue;
+    await env.DB.prepare("INSERT INTO unlocks(player,item,order_id,created) VALUES(?,?,?,?) ON CONFLICT(player,item) DO UPDATE SET order_id=excluded.order_id,created=excluded.created,revoked=0").bind(id, item, ord.order_id, Date.now()).run();
+    got.push(item);
+  }
+  const row = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=? AND revoked=0").bind(id).first();
+  if (!gotTier && !got.length) {
+    const nothingLeft = !tier && !itemsLeft;
+    return J({ error: nothingLeft ? "used" : "already", num: row ? row.num : undefined, tier: row ? row.tier : undefined, items: await unlocksOf(env, id) }, 409, req);
+  }
+  return J({ ok: true, num: row ? row.num : null, tier: row ? row.tier : null, upgraded: gotTier && !!cur && !cur.revoked, got, items: await unlocksOf(env, id) }, 200, req);
 }
 async function supplyMe(req, env, url) {
   const code = normCode(url.searchParams.get("code")); if (!code) return J({ error: "bad code" }, 400, req);
-  const r = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=? AND revoked=0").bind(await pid(env, code)).first();
-  return new Response(JSON.stringify(r ? { num: r.num, tier: r.tier } : {}), { headers: { "content-type": "application/json", "cache-control": "no-store", ...cors(req) } });
+  const id = await pid(env, code), r = await env.DB.prepare("SELECT num,tier FROM supporters WHERE player=? AND revoked=0").bind(id).first(), items = await unlocksOf(env, id);
+  return new Response(JSON.stringify(r ? { num: r.num, tier: r.tier, items } : { items }), { headers: { "content-type": "application/json", "cache-control": "no-store", ...cors(req) } });
 }
 async function ledger(req, env) {
   const rows = (await env.DB.prepare("SELECT su.num,su.tier,p.handle,p.bed FROM supporters su JOIN players p ON p.id=su.player WHERE su.revoked=0 ORDER BY su.num LIMIT 2000").all()).results || [];
