@@ -179,7 +179,11 @@ const STORE_URL = "https://shop.jointhebunker.com/collections/all";
 // Prices (1 Dec). Shown in both currencies so nobody sees the wrong one. The numbers here are a fallback: on load the room asks the shop for the
 // live prices (US and Canada) and swaps them into every [data-px] label, so a price change in Shopify shows here without editing this file.
 const PRICE = { "supply-line-supplier": ["2.99", "3.99"], "supply-line-quartermaster": ["9.99", "12.99"], "supply-line-neon-bed-plate": ["2.99", "3.99"], "supply-line-live-tv": ["2.99", "3.99"], "supply-line-gold-thread-blanket": ["1.99", "2.79"], "supply-line-glow-star-pillow": ["0.99", "1.29"], "supply-line-bunk-kit": ["6.99", "8.99"] };
-const pxOf = h => PRICE[h] ? "US$" + PRICE[h][0] + " · C$" + PRICE[h][1] : "";
+// One currency per visitor: Canada pays CAD at checkout, everyone else USD. Picked from the phone's time zone (Canadian zones have their own
+// names, e.g. America/Toronto vs America/New_York); if it can't tell, USD.
+const IN_CA = (() => { try { return /^America\/(Toronto|Montreal|Vancouver|Halifax|Moncton|St_Johns|Winnipeg|Regina|Edmonton|Whitehorse|Yellowknife|Iqaluit|Glace_Bay|Goose_Bay|Swift_Current|Dawson_Creek|Fort_Nelson|Creston|Dawson|Inuvik|Rankin_Inlet|Resolute|Cambridge_Bay|Atikokan|Blanc-Sablon|Thunder_Bay|Nipigon|Rainy_River|Pangnirtung)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ""); } catch (e) { return false; } })();
+const CUR = IN_CA ? "Canadian dollars" : "US dollars";
+const pxOf = h => PRICE[h] ? "$" + PRICE[h][IN_CA ? 1 : 0] + (IN_CA ? " CAD" : " USD") : "";
 const px = h => PRICE[h] ? `<span data-px="${h}">${pxOf(h)}</span>` : "";
 const pxH = i => i && i.buy ? i.buy.split("/products/")[1] : "";
 (() => {
@@ -776,8 +780,8 @@ function supplyPanel() {
 <div><span class="sbdg qm">QM</span><b>Quartermaster</b><small class="spx">${px("supply-line-quartermaster")}</small><small>A gold badge, a highlighted Ledger spot, and two room items only Quartermasters have.</small></div></div>
 <div class="spi"><div class="ci">${qmThumb("desk-qm")}<span class="cn">Quartermaster's desk</span><span class="cp">Quartermaster only</span></div><div class="ci">${qmThumb("wall-qm-ledger")}<span class="cn">Ledger board</span><span class="cp">Quartermaster only</span></div></div>
 <div class="row"><button class="cb" id="spClaim" type="button">Already bought one? Claim it</button></div>
-<small class="spn">Real money, one time. Prices in US and Canadian dollars; tax may be added at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
-  const reqs = REQ_ON ? `<div class="supp reqh" style="grid-column:1/-1"><b class="sph">ROOM ITEMS</b><p>Tap one to try it in your room. Bought with real money in the shop, yours for good. Cosmetic only.</p></div>` + REQ_IDS.map(id => { const it = BY[id], own = st.own.includes(id), on = !!place(it); return `<button class="ci${sel === id ? " sel" : ""}" data-i="${id}" type="button">${thumb(it)}<span class="cn">${esc(it.n)}</span><span class="cp">${on ? "In your room" : own ? "Owned" : px(pxH(it))}</span></button>`; }).join("") + `<small class="spn" style="grid-column:1/-1">Real money, one time. Prices in US and Canadian dollars; tax may be added at checkout. Tap one to try it on for free. If you're under 18, ask a parent or guardian first. Already bought? Claim it in the Supply Line box in your room.</small>` : "";
+<small class="spn">Real money, one time. Prices in ${CUR}; tax may be added at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
+  const reqs = REQ_ON ? `<div class="supp reqh" style="grid-column:1/-1"><b class="sph">ROOM ITEMS</b><p>Tap one to try it in your room. Bought with real money in the shop, yours for good. Cosmetic only.</p></div>` + REQ_IDS.map(id => { const it = BY[id], own = st.own.includes(id), on = !!place(it); return `<button class="ci${sel === id ? " sel" : ""}" data-i="${id}" type="button">${thumb(it)}<span class="cn">${esc(it.n)}</span><span class="cp">${on ? "In your room" : own ? "Owned" : px(pxH(it))}</span></button>`; }).join("") + `<small class="spn" style="grid-column:1/-1">Real money, one time. Prices in ${CUR}; tax may be added at checkout. Tap one to try it on for free. If you're under 18, ask a parent or guardian first. Already bought? Claim it in the Supply Line box in your room.</small>` : "";
   $("grid").innerHTML = packs + reqs;
   if (!$("spClaim")) return;
   $("spClaim").onclick = () => { ev("supply-claim-tap-shop"); closeSheets(); setTimeout(() => { const e = $("supply"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); };
