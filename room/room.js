@@ -176,6 +176,19 @@ try { const gc = Math.min(GUEST_CAP, parseInt(localStorage.getItem("bunkerGuest"
 let code = ""; try { code = localStorage.getItem("bunkerCode:" + handle) || ""; } catch (e) {}
 // ---------- Supply Line: supporter tier for this room (the server decides; this is only a cached copy) ----------
 const STORE_URL = "https://shop.jointhebunker.com/collections/all";
+// Prices (1 Dec). Shown in both currencies so nobody sees the wrong one. The numbers here are a fallback: on load the room asks the shop for the
+// live prices (US and Canada) and swaps them into every [data-px] label, so a price change in Shopify shows here without editing this file.
+const PRICE = { "supply-line-supplier": ["2.99", "3.99"], "supply-line-quartermaster": ["9.99", "12.99"], "supply-line-neon-bed-plate": ["2.99", "3.99"], "supply-line-live-tv": ["2.99", "3.99"], "supply-line-gold-thread-blanket": ["1.99", "2.79"], "supply-line-glow-star-pillow": ["0.99", "1.29"], "supply-line-bunk-kit": ["6.99", "8.99"] };
+const pxOf = h => PRICE[h] ? "US$" + PRICE[h][0] + " · C$" + PRICE[h][1] : "";
+const px = h => PRICE[h] ? `<span data-px="${h}">${pxOf(h)}</span>` : "";
+const pxH = i => i && i.buy ? i.buy.split("/products/")[1] : "";
+(() => {
+  const paint = () => document.querySelectorAll("[data-px]").forEach(e => { e.textContent = pxOf(e.dataset.px); });
+  try { const c = JSON.parse(sessionStorage.getItem("bunkerPrices") || "null"); if (c) Object.assign(PRICE, c); } catch (e) {}
+  const hs = Object.keys(PRICE), q = c => `query @inContext(country: ${c}) {` + hs.map((h, k) => `p${k}: product(handle: "${h}") { variants(first: 1) { nodes { price { amount } } } }`).join(" ") + "}";
+  const get = c => fetch("https://shop.jointhebunker.com/api/2024-10/graphql.json", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q(c) }) }).then(r => r.json()).then(j => hs.map((h, k) => { const p = j && j.data && j.data["p" + k]; const a = p && p.variants.nodes[0] && p.variants.nodes[0].price.amount; return a ? (+a).toFixed(2) : null; }));
+  Promise.all([get("US"), get("CA")]).then(([us, ca]) => { const out = {}; hs.forEach((h, k) => { if (us[k] && ca[k]) out[h] = [us[k], ca[k]]; }); Object.assign(PRICE, out); try { sessionStorage.setItem("bunkerPrices", JSON.stringify(out)); } catch (e) {} paint(); }).catch(() => {});
+})();
 let SUP = null; try { SUP = JSON.parse(localStorage.getItem("bunkerSupply:" + handle) || "null"); } catch (e) {}
 let supNum = SUP ? SUP.num : null;
 const QM_IDS = ITEMS.filter(i => i.paid === "qm").map(i => i.id);
@@ -573,7 +586,7 @@ function renderSupply() {
     if (CLAIM && SUP.tier === "sup" && $("supMore")) { $("supMore").onclick(); claimPrefill(box); }
     else if (CLAIM && SUP.tier === "qm") box.insertAdjacentHTML("beforeend", `<p class="supq">This room is already a Quartermaster. If the pack in your link is for someone else, they can claim it in their own room with the confirmation number <b>${esc(CLAIM)}</b>.</p>`);
   } else {
-    box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers get a crate badge and a numbered spot on the Supply Ledger. Quartermasters also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the confirmation number from your order email (it's also on the thank-you page) and the email you used at checkout.</p>${form}`;
+    box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers (${px("supply-line-supplier")}) get a crate badge and a numbered spot on the Supply Ledger. Quartermasters (${px("supply-line-quartermaster")}) also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the confirmation number from your order email (it's also on the thank-you page) and the email you used at checkout.</p>${form}`;
     $("supGet").onclick = () => ev("supply-get-tap"); bindSup();
     if (CLAIM) claimPrefill(box);
   }
@@ -759,12 +772,12 @@ function supplyPanel() {
   const packs = isQm ? "" : `<div class="supp" style="grid-column:1/-1">
 <b class="sph">SUPPLY LINE</b>
 <p>${upg ? `You're a Supplier <b>#${fmt(SUP.num)}</b>. Upgrade to Quartermaster and keep your number.` : "Help keep the bunker running. It's a one-time pack, and everything in it is cosmetic."}</p>
-<div class="spt"><div><span class="sbdg sup">SUP</span><b>Supplier</b><small>A crate badge by your name on the boards, and a numbered spot on the Supply Ledger for good.</small></div>
-<div><span class="sbdg qm">QM</span><b>Quartermaster</b><small>A gold badge, a highlighted Ledger spot, and two room items only Quartermasters have.</small></div></div>
+<div class="spt"><div><span class="sbdg sup">SUP</span><b>Supplier</b><small class="spx">${px("supply-line-supplier")}</small><small>A crate badge by your name on the boards, and a numbered spot on the Supply Ledger for good.</small></div>
+<div><span class="sbdg qm">QM</span><b>Quartermaster</b><small class="spx">${px("supply-line-quartermaster")}</small><small>A gold badge, a highlighted Ledger spot, and two room items only Quartermasters have.</small></div></div>
 <div class="spi"><div class="ci">${qmThumb("desk-qm")}<span class="cn">Quartermaster's desk</span><span class="cp">Quartermaster only</span></div><div class="ci">${qmThumb("wall-qm-ledger")}<span class="cn">Ledger board</span><span class="cp">Quartermaster only</span></div></div>
 <div class="row"><button class="cb" id="spClaim" type="button">Already bought one? Claim it</button></div>
-<small class="spn">Real money, one time, and the price shows at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
-  const reqs = REQ_ON ? `<div class="supp reqh" style="grid-column:1/-1"><b class="sph">ROOM ITEMS</b><p>Tap one to try it in your room. Bought with real money in the shop, yours for good. Cosmetic only.</p></div>` + REQ_IDS.map(id => { const it = BY[id], own = st.own.includes(id), on = !!place(it); return `<button class="ci${sel === id ? " sel" : ""}" data-i="${id}" type="button">${thumb(it)}<span class="cn">${esc(it.n)}</span><span class="cp">${on ? "In your room" : own ? "Owned" : "Try it"}</span></button>`; }).join("") + `<small class="spn" style="grid-column:1/-1">Real money, one time, and the price shows at checkout. If you're under 18, ask a parent or guardian first. Already bought? Claim it in the Supply Line box in your room.</small>` : "";
+<small class="spn">Real money, one time. Prices in US and Canadian dollars; tax may be added at checkout. If you're under 18, ask a parent or guardian first. Coins can't buy these and no pack makes the games easier.</small></div>`;
+  const reqs = REQ_ON ? `<div class="supp reqh" style="grid-column:1/-1"><b class="sph">ROOM ITEMS</b><p>Tap one to try it in your room. Bought with real money in the shop, yours for good. Cosmetic only.</p></div>` + REQ_IDS.map(id => { const it = BY[id], own = st.own.includes(id), on = !!place(it); return `<button class="ci${sel === id ? " sel" : ""}" data-i="${id}" type="button">${thumb(it)}<span class="cn">${esc(it.n)}</span><span class="cp">${on ? "In your room" : own ? "Owned" : px(pxH(it))}</span></button>`; }).join("") + `<small class="spn" style="grid-column:1/-1">Real money, one time. Prices in US and Canadian dollars; tax may be added at checkout. Tap one to try it on for free. If you're under 18, ask a parent or guardian first. Already bought? Claim it in the Supply Line box in your room.</small>` : "";
   $("grid").innerHTML = packs + reqs;
   if (!$("spClaim")) return;
   $("spClaim").onclick = () => { ev("supply-claim-tap-shop"); closeSheets(); setTimeout(() => { const e = $("supply"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); };
@@ -796,7 +809,7 @@ function bar() {
   const inGrp = grps.findIndex(g => g.includes(on));
   const mv = grps.map((g, k) => k === inGrp ? "" : `<button class="cb" data-a="put" data-g="${k}" type="button">Move to ${esc(grpLabel(g).toLowerCase())}</button>`).join("");
   const go = grps.map((g, k) => `<button class="cb go" data-a="put" data-g="${k}" type="button">${esc(grpLabel(g))}</button>`).join("");
-  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${where}</small></div><div class="cbs">` +
+  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.paid === "req" && !own ? `<b class="spx">${px(pxH(i))}</b> · ` : ""}${i.d} · ${where}</small></div><div class="cbs">` +
     (on ? `<button class="cb" data-a="off" type="button">Take it out</button>${mv}` : own ? (multi ? go : `<button class="cb go" data-a="on" type="button">Put it in</button>`) :
       i.paid === "req" ? `<a class="cb go" id="reqBuy" href="${i.buy}" target="_blank" rel="noopener" style="text-decoration:none">Buy in the shop</a><button class="cb" id="reqClaim" type="button">Claim</button>` :
       `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`) + `</div>`;
