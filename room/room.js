@@ -1,6 +1,6 @@
 // Join the Bunker: your room. Saved on this device. Coins come only from the games.
 (() => {
-const PETS = window.BK_PETS || {}, { SLOTS, SECOND, CATS, ITEMS, BY, star, crateFor, crateLeft, weekLeftDays } = window.BK_ITEMS, GAMES = window.BK_GAMES;
+const PETS = window.BK_PETS || {}, { SLOTS, SECOND, EXTRA, CATS, ITEMS, BY, star, crateFor, crateLeft, weekLeftDays } = window.BK_ITEMS, GAMES = window.BK_GAMES;
 const LEVELS = [["B1","Entry and decontamination",1,10000],["B2","Command and medical",10001,20000],["B3","The garden",20001,30000],["B4","Commons and pantry",30001,40000],["B5","Main dormitory",40001,70000],["B6","The armory",70001,85000],["B7","Engineering",85001,100000]];
 const JOB = {B1:"Your gas mask hangs by the door. Decontamination drills at dawn.",B2:"Your med kit is on the hook. Someone always needs a doctor.",B3:"Your watering can is by the bunk. The grow-lights never really switch off.",B4:"Your pot and ladle are on the hook. Dinner is at 18:00, sharp.",B5:"Your clock is on the shelf. Lights out at 22:00.",B6:"Your helmet is on the hook, boots by the door. Night watch starts at midnight.",B7:"Your wrench is on the hook. You can feel the generators through the floor."};
 const $ = id => document.getElementById(id), fmt = n => n.toLocaleString("en-US");
@@ -277,12 +277,42 @@ function jobItem() {
 
 // ---------- the room ----------
 let preview = null, pvSlot = null;   // item being tried on, and the spot it is shown in
-const place = i => st.eq[i.slot] === i.id ? i.slot : (SECOND[i.slot] && st.eq[SECOND[i.slot]] === i.id ? SECOND[i.slot] : null);
-const freeSpot = i => (!st.eq[i.slot] || !BY[st.eq[i.slot]]) ? i.slot : (SECOND[i.slot] && (!st.eq[SECOND[i.slot]] || !BY[st.eq[SECOND[i.slot]]]) ? SECOND[i.slot] : i.slot);
+// An item can go in its main spot, a second spot in the bunk room, or the spots in bay 2 (the joined room). GRP lists those as groups; spotsOf flattens them.
+const GRP = i => { const g = [[i.slot]]; if (SECOND[i.slot]) g.push([SECOND[i.slot]]); if (EXTRA[i.slot]) g.push(EXTRA[i.slot]); return g; };
+const spotsOf = i => GRP(i).flat();
+const isBay = s => /\d$/.test(s) && s !== "wallA2" && s !== "corner2";
+const isFree = s => !st.eq[s] || !BY[st.eq[s]];
+const place = i => spotsOf(i).find(s => st.eq[s] === i.id) || null;
+const freeSpot = i => spotsOf(i).find(isFree) || i.slot;
+const grpLabel = g => isBay(g[0]) ? "Bay 2" : SLOTS[g[0]].n;
+const grpTarget = g => g.find(isFree) || g[0];
+let bayView = 0;
+function view(n) { bayView = n ? 1 : 0; const r = $("room"); if (r) { r.setAttribute("viewBox", bayView ? "300 0 300 400" : "0 0 300 400"); const c = $("vbr"); if (c) c.setAttribute("x", bayView ? 300 : 0); } document.querySelectorAll(".baynav button").forEach(b => b.classList.toggle("on", +b.dataset.v === bayView)); if (bayView) { try { localStorage.setItem("bunkerBaySeen", "1"); } catch (e) {} document.querySelectorAll(".baynav .nw").forEach(e => e.remove()); } }
 const worn = slot => { if (preview && pvSlot === slot) return BY[preview]; const id = st.eq[slot]; return id && BY[id] ? BY[id] : null; };
 const HEAD = { cat: [186, 150], dog: [186, 302], bird: [264, 192], rabbit: [209, 300], rodent: [264, 280], critter: [218, 312], fish: [96, 222], snake: [258, 262], lizard: [258, 262], turtle: [258, 262] };
 function crown(x, y) { return `<g transform="translate(${x} ${y})"><path d="M-10 0 l-2 -12 l6 6 l6 -10 l6 10 l6 -6 l-2 12z" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.2"/><circle cx="0" cy="-12" r="1.8" fill="#ff3b3b"/></g>`; }
 function cushion(it, x, y, rx, ry) { const c = it.color; return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="#121210" stroke-width="1.5"/><ellipse cx="${x}" cy="${y - 3}" rx="${rx - 10}" ry="${ry - 5}" fill="#ffffff22"/>` + (it.plaid ? `<path d="M${x - rx + 12} ${y} h${2 * rx - 24} M${x} ${y - ry + 2} v${2 * ry - 4}" stroke="#c5221f" stroke-width="3" opacity=".7"/>` : ""); }
+
+// Bay 2 (1 Dec): a second room joined to the bunk room, drawn to the right of it in the same picture (x 300 to 600). The page shows one half at a time through the viewBox.
+// Items draw exactly as they do in the bunk room, just shifted 300 across, so nothing needs new art.
+function bay(o, a) {
+  const X = 300, T = (spot, dx = 0, dy = 0) => { const i = worn(spot); if (i) a(`<g transform="translate(${X + dx} ${dy})">${i.draw(o)}</g>`); };
+  a(`<g transform="translate(${X} 0)"><rect width="300" height="400" fill="url(#wl)"/>`);
+  for (let r = 0; r < 8; r++) { a(`<line x1="0" y1="${40 + r * 34}" x2="300" y2="${40 + r * 34}" stroke="#00000033"/>`); for (let c = 0; c < 6; c++) { const x = c * 60 + ((r + 1) % 2) * 30; a(`<line x1="${x}" y1="${40 + r * 34}" x2="${x}" y2="${74 + r * 34}" stroke="#00000026"/>`); } }
+  a(`<path d="M0 0 H300 V22 Q150 52 0 22Z" fill="#24221b"/><path d="M0 22 Q150 52 300 22" stroke="#8a8068" stroke-width="3" fill="none"/></g>`);
+  T("lights2");
+  a(`<g transform="translate(${X} 0)"><rect y="300" width="300" height="100" fill="url(#fl)"/><rect y="298" width="300" height="4" fill="#121210"/>
+<line x1="150" y1="36" x2="150" y2="58" stroke="#121210" stroke-width="2"/><path d="M136 58 h28 l6 12 h-40z" fill="#2e2c24" stroke="#121210"/><ellipse cx="150" cy="71" rx="12" ry="3" fill="#ffe2a0"/><rect x="0" y="66" width="300" height="334" fill="url(#lg)"/>
+<rect x="182" y="82" width="98" height="40" rx="3" fill="#ffc23a" stroke="#6b4a12" stroke-width="1.5"/><text x="231" y="99" text-anchor="middle" style="font:400 15px Anton,sans-serif;fill:#1a1206">BAY 2</text><text x="231" y="114" text-anchor="middle" style="font:400 9px Anton,sans-serif;fill:#3a2a0c;letter-spacing:.08em">${esc(("@" + handle).slice(0, 18).toUpperCase())}</text>
+<rect x="0" y="140" width="300" height="6" fill="#2e2c24"/><circle cx="42" cy="143" r="5" fill="#4b4838" stroke="#121210"/><circle cx="258" cy="143" r="5" fill="#4b4838" stroke="#121210"/>
+<rect x="40" y="206" width="220" height="8" fill="#4b4838" stroke="#121210" stroke-width="1.5"/><rect x="46" y="214" width="8" height="86" fill="#3a372c" stroke="#121210"/><rect x="246" y="214" width="8" height="86" fill="#3a372c" stroke="#121210"/>
+<path d="M2 296 h296" stroke="#f2c230" stroke-width="2" stroke-dasharray="10 8" opacity=".35"/></g>`);
+  T("wallA3"); T("wallA4", 58, 2); T("wallB2"); T("rug2");
+  const lk = worn("locker2");
+  if (lk) T("locker2"); else a(`<g transform="translate(${X} 0)"><rect x="70" y="252" width="96" height="46" rx="3" fill="#4f5a3a" stroke="#121210" stroke-width="1.5"/><rect x="70" y="262" width="96" height="5" fill="#00000040"/><rect x="112" y="270" width="12" height="10" rx="2" fill="#f2c230" stroke="#121210"/></g>`);
+  T("top2"); T("corner3", 2, -42); T("corner4", 220, 0);
+  a(`<path d="M${X + 300} 60 L${X + 286} 66 V312 L${X + 300} 318Z" fill="#5e5a48" stroke="#121210" stroke-width="1.5"/>`);
+}
 function draw() {
   const W = [], a = s => W.push(s), o = { lvl, supNum };
   a(`<defs><linearGradient id="wl" x1="0" x2="1"><stop offset="0" stop-color="#3f3c30"/><stop offset=".5" stop-color="#6e6a56"/><stop offset="1" stop-color="#3a372c"/></linearGradient>
@@ -334,7 +364,17 @@ function draw() {
   }
   if (!VISIT) try { localStorage.setItem("bunkerPetSvg:" + handle, pet ? JSON.stringify({ k: pet[0], svg: W.slice(petAt).join("") }) : ""); } catch (e) {} // the 3D bunker shows the same pet
   a(`<path d="M0 60 L14 66 V312 L0 318Z" fill="#5e5a48" stroke="#121210" stroke-width="1.5"/>`);
-  $("room").innerHTML = W.join("");
+  bay(o, a);
+  // clip to the half on show: with the sheet open the picture is shorter than the screen is wide, and without this the other room would show beside it
+  $("room").innerHTML = `<clipPath id="vbc"><rect id="vbr" x="${bayView ? 300 : 0}" y="0" width="300" height="400"/></clipPath><g clip-path="url(#vbc)">` + W.join("") + `</g>`;
+  if (!document.querySelector(".baynav")) {
+    const nav = document.createElement("div"); nav.className = "baynav";
+    let seen = ""; try { seen = localStorage.getItem("bunkerBaySeen") || ""; } catch (e) {}
+    nav.innerHTML = `<button type="button" data-v="0" class="on">Bunk room</button><button type="button" data-v="1">Bay 2${seen ? "" : ' <i class="nw">NEW</i>'}</button>`;
+    nav.onclick = e => { const b = e.target.closest("button"); if (b) { view(+b.dataset.v); ev("bay-" + b.dataset.v); } };
+    $("room").parentNode.appendChild(nav);
+  }
+  if (preview && pvSlot) view(isBay(pvSlot) ? 1 : 0); else view(bayView);
   $("coinN").textContent = fmt(st.coins);
 }
 
@@ -673,10 +713,14 @@ function renderCat() {
 function bar() {
   const b = $("cbar");
   if (!sel) { b.innerHTML = `<span class="cbt">Tap anything to try it in your room.</span>`; return; }
-  const i = BY[sel], own = st.own.includes(i.id), on = place(i), two = SECOND[i.slot];
-  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${SLOTS[on || i.slot].n}${two && !on ? " or " + SLOTS[two].n.toLowerCase() : ""}</small></div>` +
-    (on ? `<button class="cb" data-a="off" type="button">Take it out</button>${two ? `<button class="cb" data-a="move" type="button">Move to ${esc(SLOTS[on === i.slot ? two : i.slot].n.toLowerCase())}</button>` : ""}` : own ? (two ? `<button class="cb go" data-a="on" type="button">${esc(SLOTS[i.slot].n)}</button><button class="cb go" data-a="on2" type="button">${esc(SLOTS[two].n)}</button>` : `<button class="cb go" data-a="on" type="button">Put it in</button>`) :
-      `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`);
+  const i = BY[sel], own = st.own.includes(i.id), on = place(i), grps = GRP(i), multi = grps.length > 1;
+  const where = on ? SLOTS[on].n : multi ? grps.map(grpLabel).join(" or ") : SLOTS[i.slot].n;
+  const inGrp = grps.findIndex(g => g.includes(on));
+  const mv = grps.map((g, k) => k === inGrp ? "" : `<button class="cb" data-a="put" data-g="${k}" type="button">Move to ${esc(grpLabel(g).toLowerCase())}</button>`).join("");
+  const go = grps.map((g, k) => `<button class="cb go" data-a="put" data-g="${k}" type="button">${esc(grpLabel(g))}</button>`).join("");
+  b.innerHTML = `<div class="cbt"><b>${i.n}${i.rare ? " · RARE" : ""}</b><small>${i.d} · ${where}</small></div><div class="cbs">` +
+    (on ? `<button class="cb" data-a="off" type="button">Take it out</button>${mv}` : own ? (multi ? go : `<button class="cb go" data-a="on" type="button">Put it in</button>`) :
+      `<button class="cb go" data-a="buy" type="button" ${st.coins < i.c ? "disabled" : ""}>${st.coins < i.c ? `Need ${i.c - st.coins} more` : `Buy · ${i.c}`}</button>`) + `</div>`;
 }
 const dockSet = d => document.querySelectorAll("#dock button").forEach(b => b.classList.toggle("on", b.dataset.d === d));
 let keepPending = false;
@@ -705,13 +749,12 @@ $("tabs").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { cat 
 $("grid").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; sel = b.dataset.i; preview = place(BY[sel]) ? null : sel; pvSlot = freeSpot(BY[sel]); draw(); renderCat(); };
 $("cbar").onclick = e => {
   const b = e.target.closest("[data-a]"); if (!b || !sel) return; const i = BY[sel];
-  const sec = SECOND[i.slot], clear = () => { if (st.eq[i.slot] === i.id) delete st.eq[i.slot]; if (sec && st.eq[sec] === i.id) delete st.eq[sec]; };
+  const clear = () => { for (const sp of spotsOf(i)) if (st.eq[sp] === i.id) delete st.eq[sp]; };
   if (b.dataset.a === "buy" && st.coins >= i.c) { st.coins -= i.c; st.own.push(i.id); st.eq[freeSpot(i)] = i.id; ev("buy-" + i.id); keepPending = true; }
   if (b.dataset.a === "on") { clear(); st.eq[i.slot] = i.id; }
-  if (b.dataset.a === "on2" && sec) { clear(); st.eq[sec] = i.id; ev("second-spot-" + i.slot); }
-  if (b.dataset.a === "move" && sec) { const was = place(i); clear(); st.eq[was === i.slot ? sec : i.slot] = i.id; }
+  if (b.dataset.a === "put") { const g = GRP(i)[+b.dataset.g]; if (g) { const t = g.find(sp => isFree(sp) || st.eq[sp] === i.id) || g[0]; clear(); st.eq[t] = i.id; ev(isBay(t) ? "bay-place-" + i.slot : "second-spot-" + i.slot); } }
   if (b.dataset.a === "off") clear();
-  preview = null; save(); draw(); renderCat();
+  preview = null; { const pl = place(i); if (pl) view(isBay(pl) ? 1 : 0); } save(); draw(); renderCat();
 };
 
 // ---------- games ----------

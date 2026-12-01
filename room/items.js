@@ -18,9 +18,20 @@ const SLOTS = {
   wallA2: { n: "Second poster", box: [136, 78, 46, 56] },
   corner2: { n: "Right corner", box: [228, 196, 72, 110] },
   bedtop: { n: "On the bed", box: [150, 120, 62, 60] },
-  desk: { n: "Desk", box: [224, 210, 76, 96] }
+  desk: { n: "Desk", box: [224, 210, 76, 96] },
+  // bay 2 (1 Dec): a second room joined to the bunk room. Same art, more places to put it. These spots only exist for where an item can be shown; no item lives here by default.
+  lights2: { n: "Ceiling, bay 2", box: [0, 8, 300, 64] },
+  wallA3: { n: "Poster, bay 2", box: [66, 70, 70, 72] },
+  wallA4: { n: "Second poster, bay 2", box: [136, 78, 46, 56] },
+  wallB2: { n: "Wall, bay 2", box: [226, 142, 72, 72] },
+  top2: { n: "On the bay 2 locker", box: [112, 200, 62, 56] },
+  locker2: { n: "Footlocker, bay 2", box: [64, 246, 108, 58] },
+  rug2: { n: "Rug, bay 2", box: [30, 312, 204, 54] },
+  corner3: { n: "Left corner, bay 2", box: [4, 252, 66, 126] },
+  corner4: { n: "Right corner, bay 2", box: [228, 196, 72, 110] }
 };
 const SECOND = { wallA: "wallA2", corner: "corner2", top: "bedtop" };
+const EXTRA = { lights: ["lights2"], wallA: ["wallA3", "wallA4"], wallB: ["wallB2"], top: ["top2"], locker: ["locker2"], rug: ["rug2"], corner: ["corner3", "corner4"] };
 const CATS = [["crate", "Today"], ["all", "All"], ["bed", "Bed"], ["wall", "Walls"], ["floor", "Floor"], ["stuff", "Stuff"], ["lights", "Lights"], ["pet", "Pets"]];
 const I = [];
 const add = (id, n, c, slot, cat, d, draw, x = {}) => I.push(Object.assign({ id, n, c, slot, cat, d, draw }, x));
@@ -226,5 +237,5 @@ const crateFor = (shift = 0) => {
 const crateLeft = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Halifax", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(Date.now()).filter(x => x.type !== "literal").map(x => [x.type, +x.value])); return 86400 - (p.hour * 3600 + p.minute * 60 + p.second); };
 const weekLeftDays = (shift = 0) => 7 - (((halifaxDay() + shift) - 4) % 7 + 7) % 7;
 
-window.BK_ITEMS = { SLOTS, SECOND, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star, crateFor, crateLeft, weekLeftDays };
+window.BK_ITEMS = { SLOTS, SECOND, EXTRA, CATS, ITEMS: I, BY: Object.fromEntries(I.map(i => [i.id, i])), star, crateFor, crateLeft, weekLeftDays };
 })();
