@@ -2,10 +2,10 @@
 // No accounts, no emails, no free text. A recovery code is the only key; only its hash is stored.
 const ORIGINS = ["https://jointhebunker.com", "https://www.jointhebunker.com", "http://jointhebunker.com", "http://www.jointhebunker.com", "https://ejcoz.github.io", "http://localhost:8811"];
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
-const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60,
+const GAMES = { pipes: 60, gen: 60, pantry: 60, shaft: 80, hatch: 60, stack: 60,
   // leaderboard points (uncapped in play; these are only sanity ceilings). Coins stay capped above; the boards rank on points.
-  pipes_p: 20000, gen_p: 20000, pantry_p: 20000, shaft_p: 20000, hatch_p: 20000 };
-const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 40 }; // most points per second a human can make
+  pipes_p: 20000, gen_p: 20000, pantry_p: 20000, shaft_p: 20000, hatch_p: 20000, stack_p: 20000 };
+const PTS_RATE = { pipes_p: 30, gen_p: 30, pantry_p: 20, shaft_p: 40, hatch_p: 40, stack_p: 60 }; // most points per second a human can make
 const DAILY_CAP = 800;          // (no longer a daily ceiling: board credit is now limited by time between saves, 2 coins a second, so heavy players are not capped)
 const DAY_MAX = 10000;          // most board coins one player can be credited per UTC day (30 Nov: a bot-like name earned 33k in 12 h; the top human that day had 2.5k)
 const MAX_STATE = 6000;         // bytes of JSON

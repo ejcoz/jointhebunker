@@ -1,4 +1,4 @@
-// Join the Bunker: five short mini games. Each draws into a 300x360 SVG and calls end(coins, line).
+// Join the Bunker: six short mini games. Each draws into a 300x360 SVG and calls end(coins, line).
 (() => {
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, html = "") => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
@@ -192,6 +192,50 @@ start(h) {
     g.pos++; if (g.pos === g.seq.length) { g.pts += 10 * g.round; g.busy = true; M.textContent = "HELD"; setTimeout(next, 500); }
   };
   next();
+  return () => g.over = true;
+}});
+
+// ---------------- 6. Supply Stack (stacking, won the 1 Dec vote) ----------------
+// A crate swings across the top. Tap to drop it. Whatever hangs over the edge falls off, so the stack gets narrower.
+// Land it dead on for a perfect (the crate keeps its width and grows a little after three in a row). Miss completely and the stack is done.
+GAMES.push({ id: "stack", n: "Supply Stack", d: "Crates swing across the top. Tap to drop them on the stack. Whatever hangs over the edge falls off. Line them up perfectly to keep them wide.", col: "#c98b3a",
+start(h) {
+  const S = h.svg, H = 22, BASE = 330, TOPY = 120, MAXW = 150;
+  S.innerHTML = `<rect width="300" height="360" fill="#2b2820"/>${[...Array(9)].map((_, r) => `<line x1="0" y1="${r * 40}" x2="300" y2="${r * 40}" stroke="#00000033"/>`).join("")}
+  <rect x="0" y="${BASE + H}" width="300" height="20" fill="#1b1a15"/><path d="M0 ${BASE + H} h300" stroke="#f2c230" stroke-width="2" stroke-dasharray="10 8" opacity=".5"/>
+  <line x1="0" y1="34" x2="300" y2="34" stroke="#5e5a48" stroke-width="4"/><g id="cam"><g id="pile"></g><g id="fall"></g></g><g id="hook"></g>`;
+  const cam = S.querySelector("#cam"), pile = S.querySelector("#pile"), fall = S.querySelector("#fall"), hook = S.querySelector("#hook");
+  const TINTS = ["#8a5a2b", "#9c6a35", "#7a4e24", "#a8763c"];
+  const crate = (x, w, c, gold) => `<g><rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" rx="2" fill="${gold ? "#d9a72e" : c}" stroke="#121210" stroke-width="1.5"/>${w > 16 ? `<path d="M${(x + 3).toFixed(1)} 3 L${(x + w - 3).toFixed(1)} ${H - 3} M${(x + w - 3).toFixed(1)} 3 L${(x + 3).toFixed(1)} ${H - 3}" stroke="#00000044" stroke-width="2"/>` : ""}</g>`;
+  const g = { stack: [{ x: 75, w: MAXW }], cur: null, score: 0, pts: 0, perfect: 0, over: false, camY: 0, camT: 0, falls: [] };
+  const put = (b, k) => { const n = el("g", { transform: `translate(0 ${BASE - k * H})` }, crate(b.x, b.w, TINTS[k % 4], b.gold)); pile.appendChild(n); };
+  put(g.stack[0], 0);
+  const spawn = () => { const top = g.stack[g.stack.length - 1], sp = Math.min(260, 110 + g.score * 7); g.cur = { x: Math.random() < .5 ? -top.w : 300, w: top.w, dir: 0, sp }; g.cur.dir = g.cur.x < 0 ? 1 : -1; };
+  spawn();
+  const drop = () => {
+    if (g.over || !g.cur) return; const c = g.cur, top = g.stack[g.stack.length - 1], k = g.stack.length;
+    const l = Math.max(c.x, top.x), r = Math.min(c.x + c.w, top.x + top.w), w = r - l;
+    if (w <= 0) { g.cur = null; g.over = true; g.falls.push({ x: c.x, w: c.w, y: BASE - k * H, vy: 0, n: el("g", {}, crate(c.x, c.w, TINTS[k % 4])) }); fall.appendChild(g.falls[g.falls.length - 1].n); beep(110, .45, "sawtooth", .07);
+      setTimeout(() => h.end(Math.min(60, g.score), g.score ? `You stacked ${g.score} crate${g.score === 1 ? "" : "s"}.` : "The crate hit the floor.", g.pts), 700); return; }
+    let b;
+    if (Math.abs(c.x - top.x) <= 3) { g.perfect++; b = { x: top.x, w: Math.min(MAXW, top.w + (g.perfect >= 3 ? 8 : 0)), gold: true }; if (g.perfect >= 3) b.x = Math.max(0, top.x - 4);
+      g.pts += 10 + 5 * Math.min(4, g.perfect); beep(700 + Math.min(g.perfect, 8) * 60, .08, "triangle"); floatText(S, 150, TOPY - 14, g.perfect >= 3 ? "PERFECT +WIDE" : "PERFECT"); }
+    else { g.perfect = 0; b = { x: l, w }; g.pts += 10; beep(420 + Math.min(g.score, 30) * 10, .06);
+      const cutX = c.x < top.x ? c.x : r, cutW = c.w - w; const f = { x: cutX, w: cutW, y: BASE - k * H, vy: 0, n: el("g", {}, crate(cutX, cutW, TINTS[k % 4])) }; fall.appendChild(f.n); g.falls.push(f); }
+    g.stack.push(b); put(b, k); g.score++; g.cur = null; h.live(g.score);
+    g.camT = Math.max(0, (k + 1) * H - (BASE - TOPY - 40));
+    setTimeout(() => { if (!g.over) spawn(); }, 140);
+  };
+  S.onpointerdown = e => { e.preventDefault(); drop(); };
+  loop(g, dt => {
+    const c = g.cur, k = g.stack.length;
+    if (c) { c.x += c.dir * c.sp * dt; if (c.x > 300 - c.w * .2 && c.dir > 0) c.dir = -1; if (c.x < -c.w * .8 && c.dir < 0) c.dir = 1;
+      const y = BASE - k * H + g.camY; hook.innerHTML = `<line x1="${(c.x + c.w / 2).toFixed(1)}" y1="34" x2="${(c.x + c.w / 2).toFixed(1)}" y2="${y.toFixed(1)}" stroke="#c9c1ad" stroke-width="1.5"/><g transform="translate(0 ${y.toFixed(1)})">${crate(c.x, c.w, TINTS[k % 4])}</g>`; }
+    else hook.innerHTML = "";
+    g.camY += (g.camT - g.camY) * Math.min(1, dt * 6); cam.setAttribute("transform", `translate(0 ${g.camY.toFixed(1)})`);
+    g.falls = g.falls.filter(f => { f.vy += 900 * dt; f.y += f.vy * dt; f.n.setAttribute("transform", `translate(0 ${f.y.toFixed(1)})`); if (f.y > 600) { f.n.remove(); return false; } return true; });
+    h.hud(`${g.pts} pts · ${g.score} stacked`); h.bar(0);
+  });
   return () => g.over = true;
 }});
 
