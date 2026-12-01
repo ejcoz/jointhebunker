@@ -118,6 +118,14 @@ await call('/save','POST',JSON.stringify({ code:E, handle:'eve', bed:5000, state
 await call('/pub','POST',JSON.stringify({ code:H, on:true })); await call('/pub','POST',JSON.stringify({ code:E, on:true }));
 eq((await call('/visit?handle=harry'))[1].eq, { rug:'rug-x' }, 'unpaid neon hidden from visitors');
 eq((await call('/visit?handle=eve'))[1].eq, { pillow:'req-pillow' }, 'paid pillow shown, unpaid TV hidden');
+// the bunk kit unlocks all four; a room that already owns some only takes the rest, and the spares stay for another room
+const KIT = 10484919173418;
+const I = await newRoom('ivy', 9000);
+await paid({ id: 9108, name:'#1108', confirmation_number:'IVYKIT008', email:'i@i.co', line_items:[{ product_id: KIT, quantity:1 }] });
+eq((await claim(I, 'IVYKIT008', 'i@i.co'))[1].got.sort(), ['req-blanket','req-neon','req-pillow','req-tv'], 'bunk kit unlocks all four');
+await paid({ id: 9109, name:'#1109', confirmation_number:'EVEKIT009', email:'e@e.co', line_items:[{ product_id: KIT, quantity:1 }] });
+eq((await claim(E, 'EVEKIT009', 'e@e.co'))[1].got.sort(), ['req-blanket','req-neon','req-tv'], 'kit for a room that has the pillow takes the other three');
+eq((await claim(G, 'EVEKIT009', 'e@e.co'))[1].error, 'already', 'gina already has the pillow; nothing else left');
 // an order with nothing we sell is ignored
 eq(await paid({ id: 9107, name:'#1107', confirmation_number:'NOTHING07', email:'n@n.co', line_items:[{ product_id: 999, quantity:1 }] }), 200, 'other product ok');
 eq(db.prepare("SELECT COUNT(*) n FROM supply_orders WHERE order_id='9107'").get().n, 0, 'other product not stored');

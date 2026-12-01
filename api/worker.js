@@ -15,7 +15,7 @@ const REPORT_REVIEW = 5;        // reports before a name shows up for Ethan's ma
 const SUPPLY_PRODUCTS = { "10480690692394": "sup", "10480691904810": "qm" };
 const QM_ITEMS = ["desk-qm", "wall-qm-ledger"];
 // Paid room items (Supply Line items, 1 Dec): Shopify product id -> the room items it unlocks. One unlock per item per room, kept for good (removed if the order is cancelled).
-const ITEM_PRODUCTS = { "10484824736042": ["req-pillow"], "10484840890666": ["req-blanket"], "10484854817066": ["req-tv"] };
+const ITEM_PRODUCTS = { "10484824736042": ["req-pillow"], "10484840890666": ["req-blanket"], "10484854817066": ["req-tv"], "10484912783658": ["req-neon"], "10484919173418": ["req-neon", "req-tv", "req-blanket", "req-pillow"] };
 const REQ_ITEMS = ["req-neon", "req-tv", "req-blanket", "req-pillow"];
 const REDEEM_TRIES = 8;         // redeem attempts per room per day          // distinct reporters before a name is masked everywhere        // min time between saves for one player
 
