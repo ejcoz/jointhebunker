@@ -20,6 +20,14 @@ const flushTime = () => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushTime(); else vis = Date.now(); });
 window.addEventListener("pagehide", flushTime);
 const qs = new URLSearchParams(location.hash.slice(1) || location.search);
+// Supply Line claim link from the order email: /room/#claim=CONFNUMBER. Kept for this tab only, then removed from the address bar.
+let CLAIM = "";
+try {
+  const c0 = (qs.get("claim") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+  if (c0.length >= 6) { sessionStorage.setItem("bunkerClaim", c0); qs.delete("claim"); const rest = qs.toString(); history.replaceState(null, "", location.pathname + (rest ? "#" + rest : "")); }
+  CLAIM = sessionStorage.getItem("bunkerClaim") || "";
+} catch (e) {}
+const claimDone = () => { CLAIM = ""; try { sessionStorage.removeItem("bunkerClaim"); } catch (e) {} };
 const handle = (qs.get("h") || "").toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "");
 const bed = parseInt(qs.get("b"), 10);
 const VISIT = qs.get("v") === "1";
@@ -101,6 +109,7 @@ if (!handle || !L) {
   const gbank = () => { try { return parseInt(localStorage.getItem("bunkerGuest"), 10) || 0; } catch (e) { return 0; } };
   const gcards = () => GAMES.map(g => `<button class="gm" data-g="${g.id}" type="button" style="--c:${g.col}"><b>${g.n}</b><span>${g.d}</span><em>${gbest[g.id] ? "Best: " + gbest[g.id] + " coins" : "Not played yet"}</em></button>`).join("");
   app.innerHTML = `<div class="lock arcade"><div class="k">JOIN THE BUNKER</div><h1>PLAY <b>&amp; EARN COINS</b></h1><p class="pvc">Tap a game. Coins you earn go into your room when you move in.</p>
+  ${CLAIM ? `<div class="claimnote"><b>CLAIMING YOUR SUPPLY PACK</b><p>Open your room first and we'll fill in your confirmation number. Already have a room on another phone or in the Instagram app? Get it back below with your name and PIN, or open your room there and paste this number into the Supply Line box: <b>${esc(CLAIM)}</b></p><button class="mini" id="clCopy" type="button">Copy number</button></div>` : ""}
   <p class="gbank" id="gbank"${gbank() ? "" : " hidden"}>Coins waiting for your room: <b id="gbankN">${gbank()}</b></p>
   <div id="ggrid" class="games">${gcards()}</div>
   <div class="movein"><p>Have a bed? Type your Instagram username to open your room.</p>
@@ -110,8 +119,10 @@ if (!handle || !L) {
   <p class="fine"${CLOUD_ON ? "" : " hidden"}><a href="#" id="rcLink">Have a recovery code?</a></p><form id="rcForm" class="goform" hidden><input id="rcIn" autocapitalize="characters" spellcheck="false" placeholder="BUNK-XXXX-XXXX-XXXX" maxlength="24"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="rcMsg"></p>
   <div id="gpin" hidden><p class="fine"><a href="#" id="gpLink">New phone? Get your room back with your name and PIN</a></p><form id="gpForm" class="goform" hidden><span>@</span><input id="gpU" autocapitalize="none" spellcheck="false" placeholder="yourname" maxlength="40"><input id="gpP" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="PIN" maxlength="4" style="max-width:76px"><button class="btn go" type="submit">Restore</button></form><p class="fine" id="gpMsg"></p></div></div>`;
   ev("room-gate-view");
+  if (CLAIM) { const cn = app.querySelector(".claimnote"); [app.querySelector(".movein"), $("gpin"), $("rcLink") && $("rcLink").parentNode, $("rcForm"), $("rcMsg")].filter(Boolean).reverse().forEach(n => cn.after(n)); }
+  if (CLAIM) { ev("supply-claim-link-gate"); $("clCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(CLAIM); ok = true; } catch (e) {} $("clCopy").textContent = ok ? "Copied" : CLAIM; }; }
   $("rcLink").onclick = e => { e.preventDefault(); $("rcForm").hidden = false; $("rcIn").focus(); };
-  if (CLOUD && CLOUD_ON) CLOUD.pinOn.then(on => { if (on && $("gpin")) $("gpin").hidden = false; });
+  if (CLOUD && CLOUD_ON) CLOUD.pinOn.then(on => { if (on && $("gpin")) { $("gpin").hidden = false; if (CLAIM) $("gpForm").hidden = false; } });
   $("gpLink").onclick = e => { e.preventDefault(); $("gpForm").hidden = false; $("gpU").focus(); };
   $("gpForm").onsubmit = async e => { e.preventDefault(); const h = $("gpU").value.trim().toLowerCase().replace(/^@+/, ""), pin = $("gpP").value.trim(); if (!h || !/^\d{4}$/.test(pin)) { $("gpMsg").textContent = "Type your username and your 4-digit PIN."; return; } $("gpMsg").textContent = "Looking..."; try { await pinRestoreAs(h, pin); } catch (err) { $("gpMsg").textContent = pinMsg(err, h); } };
   $("rcForm").onsubmit = async e => { e.preventDefault(); $("rcMsg").textContent = "Looking..."; try { await restoreWith($("rcIn").value); } catch (err) { $("rcMsg").textContent = restoreMsg(err); } };
@@ -529,6 +540,17 @@ function showCode(first, gift) {
 }
 $("rcForm2").onsubmit = async e => { e.preventDefault(); $("rcMsg2").textContent = "Looking..."; try { await restoreWith($("rcIn2").value); } catch (err) { $("rcMsg2").textContent = restoreMsg(err); } };
 renderCloud();
+// A room that has never earned, bought or logged anything is probably a blank copy opened in a different browser (an email link opens Mail or Gmail, not Instagram).
+// Claiming onto it would log a second save for this name and put the badge there, so ask first.
+let supFirstOk = false;
+const freshRoom = () => !code && !st.earned && !(st.own || []).length;
+const supGuard = () => `<div class="supguard" id="supGuard"><p><b>Is this your room?</b> This browser has a brand-new room for @${esc(handle)}. If you already play somewhere else (another phone, or inside the Instagram app), get your real room back first so the badge lands there.</p><div class="row"><button class="mini go" id="sgBack" type="button">Get my room back</button><button class="mini" id="sgCopy" type="button">Copy number</button></div><button class="lnk" id="sgFirst" type="button">This is my first room, claim here</button></div>`;
+function bindGuard() {
+  if (!$("supGuard")) return;
+  $("sgBack").onclick = () => { const c = $("cloud"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); ev("supply-guard-back"); };
+  $("sgCopy").onclick = async () => { const v = ($("supOrd") && $("supOrd").value) || CLAIM; let ok = false; try { await navigator.clipboard.writeText(v); ok = true; } catch (e) {} $("sgCopy").textContent = ok ? "Copied" : v; };
+  $("sgFirst").onclick = () => { supFirstOk = true; $("supGuard").remove(); ev("supply-guard-first"); const f = $("supForm"); if (f) { if (f.requestSubmit) f.requestSubmit(); else f.onsubmit(new Event("submit")); } };
+}
 function renderSupply() {
   const box = $("supply"); if (!box) return;
   const ledger = `<a class="mini" href="/ledger/">See the Supply Ledger</a>`;
@@ -536,23 +558,36 @@ function renderSupply() {
   if (SUP) {
     box.innerHTML = `<b>SUPPLY LINE ${supBadge(SUP.tier)}</b><p>You're ${TIER_N[SUP.tier]} <b>#${fmt(SUP.num)}</b> on the Supply Ledger. That number is yours for good.${SUP.tier === "qm" ? " Your desk and Ledger board are in your room." : ""}</p><div class="row">${ledger}${SUP.tier === "sup" ? `<button class="lnk" id="supMore" type="button">Upgraded to Quartermaster? Enter the new order</button>` : ""}</div><div id="supMoreBox" hidden>${form}</div>`;
     if ($("supMore")) $("supMore").onclick = () => { $("supMoreBox").hidden = false; $("supMore").remove(); bindSup(); };
+    if (CLAIM && SUP.tier === "sup" && $("supMore")) { $("supMore").onclick(); claimPrefill(box); }
+    else if (CLAIM && SUP.tier === "qm") box.insertAdjacentHTML("beforeend", `<p class="supq">This room is already a Quartermaster. If the pack in your link is for someone else, they can claim it in their own room with the confirmation number <b>${esc(CLAIM)}</b>.</p>`);
   } else {
     box.innerHTML = `<b>SUPPLY LINE</b><p>Keep the bunker stocked. Suppliers get a crate badge and a numbered spot on the Supply Ledger. Quartermasters also get a desk and Ledger board for their room. Cosmetic only.</p><div class="row"><a class="mini go" href="${STORE_URL}" target="_blank" rel="noopener" id="supGet">Get a supply pack</a>${ledger}</div><p class="supq">Already bought one? Enter the confirmation number from your order email (it's also on the thank-you page) and the email you used at checkout.</p>${form}`;
     $("supGet").onclick = () => ev("supply-get-tap"); bindSup();
+    if (CLAIM) claimPrefill(box);
   }
+}
+// arrived from the order email link: fill in the number, bring the box into view, ask only for the email
+function claimPrefill(box) {
+  const o = $("supOrd"), m = $("supMsg"); if (!o) return;
+  o.value = CLAIM; ev("supply-claim-link-room");
+  if (freshRoom() && !supFirstOk) { m.insertAdjacentHTML("beforebegin", supGuard()); bindGuard(); }
+  else m.textContent = "Your confirmation number is filled in. Type the email you used at checkout and tap Claim.";
+  setTimeout(() => { box.scrollIntoView({ behavior: "smooth", block: "center" }); try { $("supEm").focus({ preventScroll: true }); } catch (e) {} }, 400);
 }
 function bindSup() {
   const f = $("supForm"); if (!f) return;
   f.onsubmit = async e => {
     e.preventDefault(); const m = $("supMsg"), ord = $("supOrd").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), em = $("supEm").value.trim();
     if (ord.length < 6 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { m.textContent = "Enter the confirmation number and the email you used at checkout."; return; }
+    if (freshRoom() && !supFirstOk) { if (!$("supGuard")) { m.insertAdjacentHTML("beforebegin", supGuard()); bindGuard(); } m.textContent = ""; $("supGuard").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     m.textContent = "Checking the ledger..."; ev("supply-redeem-try");
     if (!code && !(await cloudSaveNow())) { m.textContent = "Couldn't log your room. Try again in a minute."; return; }
     try {
       const r = await CLOUD.redeem(code, ord, em), first = !SUP || SUP.tier !== "qm";
-      setSup(r); applySupply(first && r.tier === "qm"); save(); draw(); renderSupply(); ev("supply-redeemed-" + r.tier);
+      claimDone(); setSup(r); applySupply(first && r.tier === "qm"); save(); draw(); renderSupply(); ev("supply-redeemed-" + r.tier);
     } catch (err) {
-      const msg = { "no match": "No order found with that confirmation number and email. Check both and try again.", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
+      if (err.message === "used" || err.message === "already") claimDone();
+      const msg = { "no match": "No match yet. Use the exact email you typed at checkout, and the letters-and-numbers confirmation code from your order email (not the #1006-style order number).", used: "That order has already been claimed.", already: "This room already has that.", "slow down": "Too many tries today. Try again tomorrow.", closed: "The Supply Line isn't open yet.", "unknown code": "Your room isn't logged yet. Log it first, then try again." }[err.message];
       m.textContent = msg || "Couldn't reach the bunker. Try again in a minute."; ev("supply-redeem-fail");
     }
   };
